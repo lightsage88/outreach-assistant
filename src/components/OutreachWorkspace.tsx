@@ -388,40 +388,12 @@ const handleSaveSelectedDraft = async () => {
       formData.append("headshot", attachments.headshot);
     }
 
-    const preparationResponse = await fetch(
-      "/api/gmail/prepare-drafts",
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
-
-    const prepared = await preparationResponse.json();
-
-    if (!preparationResponse.ok) {
-      throw new Error(
-        prepared.error ?? "Unable to prepare the email."
-      );
-    }
-
-    const raw: unknown = prepared.drafts?.[0]?.raw;
-
-    if (
-      prepared.count !== 1 ||
-      typeof raw !== "string"
-    ) {
-      throw new Error("No valid email was prepared.");
-    }
-
     // Now save that MIME message into Gmail Drafts.
     const saveResponse = await fetch(
       "/api/gmail/create-draft",
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ raw }),
+        body: formData
       }
     );
 
@@ -507,6 +479,22 @@ const handleSaveSelectedDraft = async () => {
         <textarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Tab" && !event.shiftKey) {
+              event.preventDefault();
+
+              const textarea = event.currentTarget;
+
+              textarea.setRangeText(
+                "\t",
+                textarea.selectionStart,
+                textarea.selectionEnd,
+                "end"
+              );
+
+              setInput(textarea.value);
+            }
+          }}
           placeholder="Paste spreadsheet rows here..."
           rows={8}
           // TODO: Make more bespoke styling useing styled-components later!

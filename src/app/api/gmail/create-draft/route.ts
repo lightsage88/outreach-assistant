@@ -1,31 +1,25 @@
-import { z } from "zod";
 
 import {
   createGmailDraft,
   GmailNotConnectedError,
 } from "@/lib/server/createGmailDraft";
 
-const MAX_RAW_LENGTH = 20 * 1024 * 1024;
+import {
+  prepareGmailMessages,
+  InvalidPreparationError,
+} from "@/lib/server/prepareGmailMessages";
 
-const createDraftSchema = z.strictObject({
-  raw: z
-    .string()
-    .min(1)
-    .max(MAX_RAW_LENGTH)
-    .regex(/^[A-Za-z0-9_-]+$/),
-});
+const MAX_REQUEST_BYTES = 12 * 1024 * 1024;
 
 export async function POST(request: Request) {
   if (process.env.NODE_ENV !== "development") {
     return new Response("Not found", { status: 404 });
   }
 
-  // Protect this cookie-authenticated action
-  // against cross-origin form submissions.
-  const requestOrigin = request.headers.get("origin");
+  const origin = request.headers.get("origin");
   const expectedOrigin = new URL(request.url).origin;
 
-  if (requestOrigin !== expectedOrigin) {
+  if (origin !== expectedOrigin) {
     return Response.json(
       { error: "Invalid request origin." },
       { status: 403 }
@@ -35,43 +29,62 @@ export async function POST(request: Request) {
   if (
     !request.headers
       .get("content-type")
-      ?.startsWith("application/json")
+      ?.startsWith("multipart/form-data")
   ) {
     return Response.json(
-      { error: "Expected JSON." },
+      { error: "Expected multipart form data." },
       { status: 415 }
     );
   }
 
-  const declaredSize = Number(
-    request.headers.get("content-length") ?? 0
-  );
+  const contentLength =
+    request.headers.get("content-length");
 
-  if (declaredSize > MAX_RAW_LENGTH + 1024) {
+  if (
+    contentLength &&
+    Number(contentLength) > MAX_REQUEST_BYTES
+  ) {
     return Response.json(
-      { error: "Draft is too large." },
+      { error: "Request is too large." },
       { status: 413 }
     );
   }
 
   try {
-    const body: unknown = await request.json();
-    const parsed = createDraftSchema.safeParse(body);
+    const prepared = await prepareGmailMessages(
+      await request.formData()
+    );
 
-    if (!parsed.success) {
+    if (
+      prepared.count !== 1 ||
+      prepared.rejectedCount !== 0
+    ) {
       return Response.json(
-        { error: "Invalid MIME message." },
+        { error: "Exactly one valid draft is required." },
         { status: 400 }
       );
     }
 
-    const id = await createGmailDraft(parsed.data.raw);
+    const id = await createGmailDraft(
+      prepared.drafts[0].raw
+    );
 
     return Response.json(
       { id, created: true },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
     );
   } catch (error) {
+    if (error instanceof InvalidPreparationError) {
+      return Response.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
+
     if (error instanceof GmailNotConnectedError) {
       return Response.json(
         { error: error.message },
@@ -80,10 +93,7 @@ export async function POST(request: Request) {
     }
 
     return Response.json(
-      {
-        error:
-          "Unable to save Gmail draft. Check your connection.",
-      },
+      { error: "Unable to save Gmail draft." },
       { status: 502 }
     );
   }

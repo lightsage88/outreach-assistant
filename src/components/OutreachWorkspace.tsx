@@ -371,7 +371,6 @@ const handleSaveSelectedDraft = async () => {
   setSavedGmailDraftId(null);
 
   try {
-    // First, use our existing validated MIME pipeline.
     // Only prepare ONE selected draft.
     const formData = new FormData();
 

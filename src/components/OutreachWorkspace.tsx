@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveCampaign, loadCampaign, clearCampaign } from "@/lib/schemas/campaignStorage";
 import { groupBy } from "lodash";
 import { parseRecipients } from "@/lib/parseRecipients";
@@ -10,6 +10,8 @@ import { buildEmailDraftCsv } from "@/lib/buildEmailDraftCsv";
 import { demoCampaign } from "@/lib/demoCampaign";
 import { renderEmailHtml } from "@/lib/renderHtmlEmail";
 import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachment";
+import useLocalStorageState from "use-local-storage-state";
+import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
@@ -26,6 +28,11 @@ type EditableRecipientField =
 | "lastName"
 | "organization"
 | "greeting";
+
+type GmailDraftReceipt = {
+  id: string;
+  savedAt: string;
+};
 
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
   const [input, setInput] = useState("");
@@ -64,6 +71,20 @@ const [savedGmailDraftId, setSavedGmailDraftId] =
 
 const [gmailSaveError, setGmailSaveError] =
   useState("");
+
+
+const [draftReceipts, setDraftReceipts, {
+  isPersistent: receiptsPersistent,
+}] = useLocalStorageState<
+  Record<string, GmailDraftReceipt>
+>("outreach-assistant:gmail-draft-receipts:v1", {
+  defaultValue: {},
+});
+
+// Guards against submitting twice before React
+// finishes rendering the disabled button.
+const gmailSaveInProgress = useRef(false);
+
 
 
 useEffect(() => {
@@ -344,7 +365,10 @@ const handleDisconnectGmail = async () => {
   }
 
 
+
 const handleSaveSelectedDraft = async () => {
+  if (gmailSaveInProgress.current) return;
+
   const selectedDraft = emailDrafts.find(
     draft => draft.recipientId === previewRecipient?.id
   );
@@ -356,22 +380,38 @@ const handleSaveSelectedDraft = async () => {
     return;
   }
 
-  // Saving is an intentional, user-confirmed action.
-  if (
-    !window.confirm(
-      `Save a Gmail draft addressed to ${selectedDraft.to}? ` +
-      "No email will be sent."
-    )
-  ) {
-    return;
-  }
-
+  gmailSaveInProgress.current = true;
   setIsSavingGmailDraft(true);
   setGmailSaveError("");
   setSavedGmailDraftId(null);
 
   try {
-    // Only prepare ONE selected draft.
+    // Identify this exact message and its attachments.
+    const fingerprint = await fingerprintGmailDraft(
+      selectedDraft,
+      attachments
+    );
+
+    // Read any previous receipt from persisted React state.
+    const previous = draftReceipts[fingerprint];
+
+    const confirmationMessage = previous
+      ? (
+          `A matching Gmail draft was saved on ` +
+          `${new Date(previous.savedAt).toLocaleString()}.\n\n` +
+          `Create another copy anyway?\n` +
+          `No email will be sent.`
+        )
+      : (
+          `Save a Gmail draft addressed to ` +
+          `${selectedDraft.to}?\n\n` +
+          `No email will be sent.`
+        );
+
+    if (!window.confirm(confirmationMessage)) {
+      return;
+    }
+
     const formData = new FormData();
 
     formData.append(
@@ -387,24 +427,44 @@ const handleSaveSelectedDraft = async () => {
       formData.append("headshot", attachments.headshot);
     }
 
-    // Now save that MIME message into Gmail Drafts.
-    const saveResponse = await fetch(
+    // The server prepares the message and creates
+    // the actual Gmail draft in one request.
+    const response = await fetch(
       "/api/gmail/create-draft",
       {
         method: "POST",
-        body: formData
+        body: formData,
       }
     );
 
-    const result = await saveResponse.json();
+    const result = await response.json();
 
-    if (!saveResponse.ok) {
+    if (!response.ok) {
       throw new Error(
         result.error ?? "Unable to save Gmail draft."
       );
     }
 
+    if (
+      typeof result.id !== "string" ||
+      !result.id
+    ) {
+      throw new Error(
+        "Gmail did not return a draft ID."
+      );
+    }
+
+    // Gmail successfully created the draft.
     setSavedGmailDraftId(result.id);
+
+    // Remember the receipt using our installed library.
+    setDraftReceipts(current => ({
+      ...current,
+      [fingerprint]: {
+        id: result.id,
+        savedAt: new Date().toISOString(),
+      },
+    }));
   } catch (error) {
     setGmailSaveError(
       error instanceof Error
@@ -412,11 +472,11 @@ const handleSaveSelectedDraft = async () => {
         : "Unable to save Gmail draft."
     );
   } finally {
+    gmailSaveInProgress.current = false;
     setIsSavingGmailDraft(false);
   }
 };
 
-  
 
   // Validation of recipients is done after parsing so we can still display them in the UI
   // through the machinations that follow
@@ -899,7 +959,12 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
         ? "Saving to Gmail..."
         : "Save Previewed Draft to Gmail"}
     </button>
-
+    {!receiptsPersistent && (
+      <p role="alert">
+        Gmail draft history cannot be saved in this browser.
+        Duplicate warnings may not survive a refresh.
+      </p>
+    )}
     {savedGmailDraftId && (
       <p role="status">
         Draft successfully saved to Gmail!{" "}

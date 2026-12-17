@@ -35,6 +35,10 @@ const config = {
     "node_modules/(?!(marked)/)",
   ],
 
+  transformIgnorePatterns: [
+  "node_modules/(?!(marked|use-local-storage-state)/)",
+  ],
+
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
     "\\.(css|scss|sass)$": "<rootDir>/src/tests/styleMock.cjs",

@@ -32,11 +32,7 @@ const config = {
   },
 
   transformIgnorePatterns: [
-    "node_modules/(?!(marked)/)",
-  ],
-
-  transformIgnorePatterns: [
-  "node_modules/(?!(marked|use-local-storage-state)/)",
+    "node_modules/(?!(marked|use-local-storage-state)/)",
   ],
 
   moduleNameMapper: {

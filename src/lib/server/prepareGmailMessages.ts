@@ -3,7 +3,8 @@ import {
   buildGmailRawMessage,
   type EmailAttachment,
 } from "@/lib/buildGmailRawMessage";
-
+import { fingerprintGmailDraft } from
+  "@/lib/fingerprintGmailDraft";
 import { validateEmailDraft } from "@/lib/validateEmailDraft";
 import { validateUploadedAttachment } from "@/lib/validateUploadedAttachment";
 import { prepareGmailDraftsRequestSchema } from "@/lib/schemas/emailDraftSchema";
@@ -60,7 +61,15 @@ export async function prepareGmailMessages(
   }
 
   const attachments: EmailAttachment[] = [];
+  const fingerprintAttachments: Record<
+    "resume" | "headshot",
+    File | null
+  > = {
+    resume: null,
+    headshot: null,
+  };
 
+  
   for (const kind of ["resume", "headshot"] as const) {
     const entries = formData.getAll(kind);
 
@@ -91,6 +100,8 @@ export async function prepareGmailMessages(
       );
     }
 
+    fingerprintAttachments[kind] = entry;
+
     attachments.push({
       filename: entry.name,
       content: Buffer.from(await entry.arrayBuffer()),
@@ -117,6 +128,10 @@ export async function prepareGmailMessages(
     ready.map(async ({ draft }) => ({
       recipientId: draft.recipientId,
       to: draft.to,
+      fingerprint: await fingerprintGmailDraft(
+        draft,
+        fingerprintAttachments
+      ),
       raw: await buildGmailRawMessage(
         draft,
         attachments

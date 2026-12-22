@@ -4,6 +4,9 @@ import {
   InvalidPreparationError,
 } from "../lib/server/prepareGmailMessages";
 
+import { fingerprintGmailDraft } from
+  "../lib/fingerprintGmailDraft";
+
 describe("prepareGmailMessages", () => {
   const draft = {
     recipientId: "test-001",
@@ -29,6 +32,26 @@ describe("prepareGmailMessages", () => {
     expect(result.drafts[0].raw).toMatch(
       /^[A-Za-z0-9_-]+$/
     );
+  });
+
+  it("calculates the expected server fingerprint", async () => {
+    const formData = new FormData();
+
+    formData.append(
+      "drafts",
+      JSON.stringify({ drafts: [draft] })
+    );
+
+    const result = await prepareGmailMessages(formData);
+
+    const expectedFingerprint =
+      await fingerprintGmailDraft(draft, {
+        resume: null,
+        headshot: null,
+      });
+
+    expect(result.drafts[0].fingerprint)
+      .toBe(expectedFingerprint);
   });
 
   it("rejects malformed draft JSON", async () => {

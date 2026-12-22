@@ -90,3 +90,66 @@ export async function reserveDraftOperation(
     throw error;
   }
 }
+
+
+export async function getDraftOperation(
+  accountKey: string,
+  fingerprint: string
+) {
+  const collection = await getDraftOperationsCollection();
+
+  return collection.findOne({
+    accountKey,
+    fingerprint,
+  });
+}
+
+export async function markDraftOperationCreated(
+  accountKey: string,
+  fingerprint: string,
+  gmailDraftId: string
+): Promise<void> {
+  const collection = await getDraftOperationsCollection();
+
+  const result = await collection.updateOne(
+    {
+      accountKey,
+      fingerprint,
+      status: "reserved",
+    },
+    {
+      $set: {
+        status: "created",
+        gmailDraftId,
+        updatedAt: new Date(),
+      },
+    }
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new Error(
+      "Could not confirm the draft operation in MongoDB."
+    );
+  }
+}
+
+export async function markDraftOperationUncertain(
+  accountKey: string,
+  fingerprint: string
+): Promise<void> {
+  const collection = await getDraftOperationsCollection();
+
+  await collection.updateOne(
+    {
+      accountKey,
+      fingerprint,
+      status: "reserved",
+    },
+    {
+      $set: {
+        status: "uncertain",
+        updatedAt: new Date(),
+      },
+    }
+  );
+}

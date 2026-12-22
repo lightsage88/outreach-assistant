@@ -396,17 +396,17 @@ const handleSaveSelectedDraft = async () => {
     const previous = draftReceipts[fingerprint];
 
     const confirmationMessage = previous
-      ? (
-          `A matching Gmail draft was saved on ` +
-          `${new Date(previous.savedAt).toLocaleString()}.\n\n` +
-          `Create another copy anyway?\n` +
-          `No email will be sent.`
-        )
-      : (
-          `Save a Gmail draft addressed to ` +
-          `${selectedDraft.to}?\n\n` +
-          `No email will be sent.`
-        );
+  ? (
+      `Your browser remembers an identical Gmail draft ` +
+      `saved on ${new Date(previous.savedAt).toLocaleString()}.\n\n` +
+      `Continue checking with the server? ` +
+      `It will block duplicates for the same Gmail account.`
+    )
+  : (
+      `Save a Gmail draft addressed to ` +
+      `${selectedDraft.to}?\n\n` +
+      `No email will be sent.`
+    );
 
     if (!window.confirm(confirmationMessage)) {
       return;
@@ -456,6 +456,10 @@ const handleSaveSelectedDraft = async () => {
 
     // Gmail successfully created the draft.
     setSavedGmailDraftId(result.id);
+    
+    if (result.trackingWarning) {
+      setGmailSaveError(result.trackingWarning);
+    }
 
     // Remember the receipt using our installed library.
     setDraftReceipts(current => ({

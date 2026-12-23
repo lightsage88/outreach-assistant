@@ -1,3 +1,7 @@
+/**
+ * @jest-environment node
+ */
+
 import type { EmailDraft } from "@/app/types/emailDraft";
 import {
   MAX_BATCH_DRAFTS,

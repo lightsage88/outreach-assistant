@@ -86,7 +86,8 @@ export async function saveGmailDraftRequest(
   };
 
   try {
-    data = await response.json();
+    const payload: unknown = await response.json();
+    data = payload && typeof payload === "object" ? payload : {};
   } catch {
     return {
       ...identity,

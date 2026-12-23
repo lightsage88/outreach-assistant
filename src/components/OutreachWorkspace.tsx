@@ -12,6 +12,11 @@ import { renderEmailHtml } from "@/lib/renderHtmlEmail";
 import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachment";
 import useLocalStorageState from "use-local-storage-state";
 import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
+import {
+  MAX_BATCH_DRAFTS,
+  runGmailDraftBatch,
+  type GmailBatchResult,
+} from "@/lib/gmailBatchDrafts";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
@@ -71,6 +76,12 @@ const [savedGmailDraftId, setSavedGmailDraftId] =
 
 const [gmailSaveError, setGmailSaveError] =
   useState("");
+
+const [isSavingGmailBatch, setIsSavingGmailBatch] = useState(false);
+const [isStoppingGmailBatch, setIsStoppingGmailBatch] = useState(false);
+const [gmailBatchResults, setGmailBatchResults] = useState<GmailBatchResult[]>([]);
+const [gmailBatchError, setGmailBatchError] = useState("");
+const gmailBatchStopRequested = useRef(false);
 
 
 const [draftReceipts, setDraftReceipts, {
@@ -482,6 +493,83 @@ const handleSaveSelectedDraft = async () => {
 };
 
 
+  const handleSaveGmailBatch = async () => {
+    // This ref is shared with the single-draft button to prevent overlapping saves.
+    if (gmailSaveInProgress.current) return;
+
+    const readyDrafts = emailDrafts.filter(draft => draft.isReady);
+
+    if (!gmailConnected) {
+      setGmailBatchError("Connect Gmail before creating a batch of drafts.");
+      return;
+    }
+    if (readyDrafts.length === 0 || readyDrafts.length > MAX_BATCH_DRAFTS) {
+      setGmailBatchError(
+        `Select between 1 and ${MAX_BATCH_DRAFTS} ready drafts for a batch.`
+      );
+      return;
+    }
+
+    const approved = window.confirm(
+      `Create ${readyDrafts.length} Gmail drafts, one at a time?\n\n` +
+      "No emails will be sent. Existing identical drafts will be blocked. " +
+      "If a result is uncertain, the remaining batch will stop."
+    );
+    if (!approved) return;
+
+    gmailSaveInProgress.current = true;
+    gmailBatchStopRequested.current = false;
+    setIsSavingGmailBatch(true);
+    setIsStoppingGmailBatch(false);
+    setGmailBatchError("");
+    setGmailSaveError("");
+    setSavedGmailDraftId(null);
+
+    setGmailBatchResults(
+      readyDrafts.map(draft => ({
+        recipientId: draft.recipientId,
+        to: draft.to,
+        status: "pending",
+      }))
+    );
+
+    try {
+      await runGmailDraftBatch(readyDrafts, attachments, {
+        shouldStop: () => gmailBatchStopRequested.current,
+        onUpdate: result => {
+          setGmailBatchResults(current =>
+            current.map(item =>
+              item.recipientId === result.recipientId ? result : item
+            )
+          );
+
+          // A successful response includes the server's authoritative fingerprint.
+          // Browser receipts are advisory; MongoDB remains the duplicate guard.
+          if (result.status === "created" && result.id && result.fingerprint) {
+            const draftId = result.id;
+            const fingerprint = result.fingerprint;
+            setDraftReceipts(current => ({
+              ...current,
+              [fingerprint]: {
+                id: draftId,
+                savedAt: new Date().toISOString(),
+              },
+            }));
+          }
+        },
+      });
+    } catch (error) {
+      setGmailBatchError(
+        error instanceof Error ? error.message : "Unable to process the draft batch."
+      );
+    } finally {
+      gmailSaveInProgress.current = false;
+      setIsSavingGmailBatch(false);
+      setIsStoppingGmailBatch(false);
+      gmailBatchStopRequested.current = false;
+    }
+  };
+
   // Validation of recipients is done after parsing so we can still display them in the UI
   // through the machinations that follow
   const validationIssues = validateRecipients(recipients);
@@ -497,6 +585,16 @@ const handleSaveSelectedDraft = async () => {
   ).length;
 
   const blockedDraftCount = emailDrafts.length - readyDraftCount;
+
+  const batchProcessedCount = gmailBatchResults.filter(result =>
+    result.status !== "pending" && result.status !== "saving"
+  ).length;
+  const batchCreatedCount = gmailBatchResults.filter(
+    result => result.status === "created"
+  ).length;
+  const batchDuplicateCount = gmailBatchResults.filter(
+    result => result.status === "duplicate"
+  ).length;
 
   // Count how many distinct recipients have problems
   const invalidRecipientIds = new Set(validationIssues.map((issue)=> issue.recipientId));
@@ -535,12 +633,13 @@ const handleSaveSelectedDraft = async () => {
         </>
         )}
         {mode === "private" && (
-        <button type="button" onClick={handleClearCampaign}>
+        <button type="button" onClick={handleClearCampaign} disabled={isSavingGmailBatch}>
           Clear Campaign
         </button>
         )}
         <textarea
           value={input}
+          disabled={isSavingGmailBatch}
           onChange={(event) => setInput(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Tab" && !event.shiftKey) {
@@ -563,7 +662,7 @@ const handleSaveSelectedDraft = async () => {
           // TODO: Make more bespoke styling useing styled-components later!
           style={{width: "100%" }}
         />
-        <button type="button" onClick={handleParse}>
+        <button type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
           Parse Recipients
         </button>
 
@@ -615,6 +714,7 @@ const handleSaveSelectedDraft = async () => {
                       <input
                         type="text"
                         aria-label={`First name for ${recipient.id}`}
+                        disabled={isSavingGmailBatch}
                         placeholder="First name"
                         value={recipient.firstName ?? ''}
                         onChange={event => handleRecipientFieldChange(recipient.id, "firstName", event.target.value)}
@@ -622,6 +722,7 @@ const handleSaveSelectedDraft = async () => {
                     <input
                       type="text"
                       aria-label={`Last name for ${recipient.id}`}
+                        disabled={isSavingGmailBatch}
                       placeholder="Last name"
                       value={recipient.lastName ?? ''}
                       onChange={event => handleRecipientFieldChange(recipient.id, "lastName", event.target.value)}
@@ -633,6 +734,7 @@ const handleSaveSelectedDraft = async () => {
                         type="email"
                         value={recipient.email}
                         aria-label={`Email for ${recipient.id}`}
+                        disabled={isSavingGmailBatch}
                         onChange={(event => handleRecipientFieldChange(recipient.id, "email", event.target.value))}
                       />
                     </td>
@@ -640,6 +742,7 @@ const handleSaveSelectedDraft = async () => {
                       <input
                         type="text"
                         aria-label={`Organization for ${recipient.id}`}
+                        disabled={isSavingGmailBatch}
                         value={recipient.organization ?? ''}
                         onChange={event => handleRecipientFieldChange(recipient.id, "organization", event.target.value)}
                         />
@@ -648,6 +751,7 @@ const handleSaveSelectedDraft = async () => {
                       <input 
                         type="text"
                         aria-label={`Greeting for ${recipient.id}`}
+                        disabled={isSavingGmailBatch}
                         placeholder="Dear..."
                         value={recipient.greeting ?? ''}
                         onChange={event => handleRecipientFieldChange(recipient.id, "greeting", event.target.value)}
@@ -679,6 +783,7 @@ const handleSaveSelectedDraft = async () => {
               id="subject-template"
               type="text"
               value={subjectTemplate}
+              disabled={isSavingGmailBatch}
               onChange={event => setSubjectTemplate(event.target.value)}
             />
           </div>
@@ -689,6 +794,7 @@ const handleSaveSelectedDraft = async () => {
             <textarea 
               id="body-template"
               value={bodyTemplate}
+              disabled={isSavingGmailBatch}
               onChange={event => setBodyTemplate(event.target.value)}
               rows={10}
               // TODO: Update this with styled-components later!
@@ -722,6 +828,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             id="resume-file"
             type="file"
             accept=".pdf,application/pdf"
+            disabled={isSavingGmailBatch}
             onChange={event => {
               handleAttachmentChange(
                 "resume",
@@ -736,6 +843,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
               Selected: {attachments.resume.name}
               <button
                 type="button"
+                disabled={isSavingGmailBatch}
                 onClick={() =>
                   setAttachments(current => ({
                     ...current,
@@ -755,6 +863,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             id="headshot-file"
             type="file"
             accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+            disabled={isSavingGmailBatch}
             onChange={event => {
               handleAttachmentChange(
                 "headshot",
@@ -769,6 +878,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
               Selected: {attachments.headshot.name}
               <button
                 type="button"
+                disabled={isSavingGmailBatch}
                 onClick={() =>
                   setAttachments(current => ({
                     ...current,
@@ -915,6 +1025,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
                 <button
                   type="button"
                   onClick={handleDisconnectGmail}
+                  disabled={isSavingGmailBatch}
                 >
                   Disconnect Gmail Locally
                 </button>
@@ -939,7 +1050,7 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
           <button
             type="button"
             onClick={handlePrepareGmailDrafts}
-            disabled={readyDraftCount === 0 || isPreparingGmailDrafts}
+            disabled={readyDraftCount === 0 || isPreparingGmailDrafts || isSavingGmailBatch}
           >
             {isPreparingGmailDrafts ? "Preparing Gmail Drafts..." : "Prepare Gmail Drafts"}
           </button>
@@ -952,6 +1063,8 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
       onClick={handleSaveSelectedDraft}
       disabled={
         isSavingGmailDraft ||
+        isSavingGmailBatch ||
+        !gmailConnected ||
         !emailDrafts.some(
           draft =>
             draft.recipientId === previewRecipient?.id &&
@@ -987,6 +1100,74 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
     )}
   </div>
 )}
+
+          {mode === "private" && (
+            <div className={styles.gmailBatchPanel}>
+              <h3>Save a batch of Gmail drafts</h3>
+              <p>
+                Create up to {MAX_BATCH_DRAFTS} ready drafts sequentially.
+                Nothing is sent. MongoDB blocks identical drafts for the same Gmail account.
+              </p>
+              <button
+                type="button"
+                onClick={handleSaveGmailBatch}
+                disabled={
+                  isSavingGmailBatch ||
+                  isSavingGmailDraft ||
+                  !gmailConnected ||
+                  readyDraftCount === 0 ||
+                  readyDraftCount > MAX_BATCH_DRAFTS
+                }
+              >
+                {isSavingGmailBatch
+                  ? "Creating Gmail Drafts..."
+                  : `Create ${readyDraftCount} Gmail Draft${readyDraftCount === 1 ? "" : "s"}`}
+              </button>
+              {isSavingGmailBatch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    gmailBatchStopRequested.current = true;
+                    setIsStoppingGmailBatch(true);
+                  }}
+                  disabled={isStoppingGmailBatch}
+                >
+                  {isStoppingGmailBatch ? "Stopping after current draft..." : "Stop after current draft"}
+                </button>
+              )}
+              {readyDraftCount > MAX_BATCH_DRAFTS && (
+                <p role="status">
+                  This first version supports up to {MAX_BATCH_DRAFTS} ready drafts per batch.
+                  Use a smaller contact list to continue.
+                </p>
+              )}
+              {gmailBatchError && <p role="alert">{gmailBatchError}</p>}
+              {gmailBatchResults.length > 0 && (
+                <div className={styles.gmailBatchResults}>
+                  <p role="status" aria-live="polite">
+                    Processed {batchProcessedCount} of {gmailBatchResults.length}:
+                    {" "}{batchCreatedCount} created, {batchDuplicateCount} already existed.
+                  </p>
+                  <ul aria-label="Gmail batch results">
+                    {gmailBatchResults.map(result => (
+                      <li key={result.recipientId}>
+                        <strong>{result.to || result.recipientId}</strong>
+                        <span className={styles.gmailBatchStatus}>{result.status.replace("-", " ")}</span>
+                        {(result.message || result.trackingWarning) && (
+                          <span className={styles.gmailBatchDetail}>
+                            {result.message || result.trackingWarning}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <a href="https://mail.google.com/mail/#drafts" target="_blank" rel="noopener noreferrer">
+                    Review drafts in Gmail
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
 
           {preparedDraftCount !== null && (
             <p>

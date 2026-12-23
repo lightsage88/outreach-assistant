@@ -161,6 +161,18 @@ describe("single-draft API responses", () => {
     expect(result.stopBatch).toBeUndefined();
   });
 
+  it("stops after authentication or rate-limit failures", async () => {
+    for (const status of [401, 429]) {
+      const result = await saveGmailDraftRequest(
+        draft("one"),
+        attachments,
+        mockResponse(status, { error: "Connection or quota unavailable" })
+      );
+      expect(result.status).toBe("failed");
+      expect(result.stopBatch).toBe(true);
+    }
+  });
+
   it("halts on pending duplicate, server uncertainty, and network error", async () => {
     const pending = await saveGmailDraftRequest(draft("one"), attachments,
       mockResponse(409, { status: "pending" }));

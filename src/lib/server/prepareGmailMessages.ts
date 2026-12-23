@@ -7,6 +7,7 @@ import { fingerprintGmailDraft } from
   "@/lib/fingerprintGmailDraft";
 import { validateEmailDraft } from "@/lib/validateEmailDraft";
 import { validateUploadedAttachment } from "@/lib/validateUploadedAttachment";
+import { MAX_BATCH_DRAFTS } from "@/lib/gmailBatchDrafts";
 import { prepareGmailDraftsRequestSchema } from "@/lib/schemas/emailDraftSchema";
 
 export class InvalidPreparationError extends Error {
@@ -52,11 +53,10 @@ export async function prepareGmailMessages(
     );
   }
 
-  // Temporary development limit until we support
-  // large campaigns with bounded processing.
-  if (parsed.data.drafts.length > 10) {
+  // Bound both the preview preparation and sequential Gmail batch size.
+  if (parsed.data.drafts.length > MAX_BATCH_DRAFTS) {
     throw new InvalidPreparationError(
-      "Prepare no more than 10 drafts at once."
+      `Prepare no more than ${MAX_BATCH_DRAFTS} drafts at once.`
     );
   }
 

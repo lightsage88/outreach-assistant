@@ -168,6 +168,7 @@ export async function POST(request: Request) {
         {
           id,
           created: true,
+          fingerprint: draft.fingerprint,
           trackingWarning:
             "Draft created in Gmail, but its database " +
             "record could not be updated.",
@@ -180,6 +181,7 @@ export async function POST(request: Request) {
       {
         id,
         created: true,
+        fingerprint: draft.fingerprint,
       },
       {
         status: 201,

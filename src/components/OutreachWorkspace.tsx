@@ -587,7 +587,10 @@ const handleSaveSelectedDraft = async () => {
   const blockedDraftCount = emailDrafts.length - readyDraftCount;
 
   const batchProcessedCount = gmailBatchResults.filter(result =>
-    result.status !== "pending" && result.status !== "saving"
+    ["created", "duplicate", "failed", "uncertain"].includes(result.status)
+  ).length;
+  const batchNotAttemptedCount = gmailBatchResults.filter(
+    result => result.status === "not-attempted"
   ).length;
   const batchCreatedCount = gmailBatchResults.filter(
     result => result.status === "created"
@@ -1145,8 +1148,11 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
               {gmailBatchResults.length > 0 && (
                 <div className={styles.gmailBatchResults}>
                   <p role="status" aria-live="polite">
-                    Processed {batchProcessedCount} of {gmailBatchResults.length}:
-                    {" "}{batchCreatedCount} created, {batchDuplicateCount} already existed.
+                    Attempted {batchProcessedCount} of {gmailBatchResults.length}:
+                    {" "}{batchCreatedCount} created, {batchDuplicateCount} already existed
+                    {batchNotAttemptedCount > 0
+                      ? `, ${batchNotAttemptedCount} not attempted.`
+                      : "."}
                   </p>
                   <ul aria-label="Gmail batch results">
                     {gmailBatchResults.map(result => (

@@ -1,0 +1,130 @@
+
+import { google } from "googleapis";
+
+import {
+  getConnectedGmailAccountKey,
+} from "@/lib/server/getConnectedGmailAccountKey";
+
+import {
+  getDraftOperation,
+} from "@/lib/server/gmailDraftOperations";
+
+import {
+  getGmailSession,
+} from "@/lib/server/gmailSession";
+
+import {
+  createGoogleOAuthClient,
+} from "@/lib/server/googleOAuth";
+
+import {
+  GmailNotConnectedError,
+} from "@/lib/server/createGmailDraft";
+
+export async function GET(request: Request) {
+  if (process.env.NODE_ENV !== "development") {
+    return new Response("Not found", { status: 404 });
+  }
+
+  const fingerprint = new URL(request.url)
+    .searchParams.get("fingerprint");
+
+  if (!fingerprint || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+    return Response.json(
+      { error: "A valid fingerprint is required." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    // Step 1: Identify the connected Gmail account.
+    const accountKey =
+      await getConnectedGmailAccountKey();
+
+    // Step 2: Find its uncertain MongoDB operation.
+    const operation = await getDraftOperation(
+      accountKey,
+      fingerprint
+    );
+    console.log("operation", operation);
+
+    if (!operation || operation.status !== "uncertain") {
+      return Response.json(
+        { error: "Uncertain operation not found." },
+        { status: 404 }
+      );
+    }
+
+    // Old records might not have a snapshot.
+    if (!operation.snapshot?.to) {
+      return Response.json(
+        { error: "This operation has no saved draft snapshot." },
+        { status: 409 }
+      );
+    }
+
+    // Step 3: Authenticate with Gmail.
+    const session = await getGmailSession();
+    const tokens = session.gmailTokens;
+
+    if (!tokens?.accessToken && !tokens?.refreshToken) {
+      throw new GmailNotConnectedError();
+    }
+
+    const auth = createGoogleOAuthClient();
+
+    auth.setCredentials({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+      expiry_date: tokens.expiryDate,
+    });
+
+    const gmail = google.gmail({
+      version: "v1",
+      auth,
+    });
+
+    // Step 4: Search drafts by recipient.
+    const recipient = operation.snapshot.to;
+
+    const response = await gmail.users.drafts.list({
+      userId: "me",
+      q: `to:${recipient}`,
+      maxResults: 50,
+    });
+
+    // Step 5: Return candidates, not confirmed matches.
+    return Response.json(
+      {
+        fingerprint,
+        recipient,
+        candidates: (response.data.drafts ?? []).map(
+          draft => ({
+            draftId: draft.id,
+            messageId: draft.message?.id,
+          })
+        ),
+        hasMore: Boolean(response.data.nextPageToken),
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
+  } catch (error) {
+    if (error instanceof GmailNotConnectedError) {
+      return Response.json(
+        { error: "Connect Gmail first." },
+        { status: 401 }
+      );
+    }
+
+    console.error("Draft candidate lookup failed:", error);
+
+    return Response.json(
+      { error: "Unable to search Gmail drafts." },
+      { status: 502 }
+    );
+  }
+}

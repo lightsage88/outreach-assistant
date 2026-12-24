@@ -9,6 +9,8 @@ import { validateEmailDraft } from "@/lib/validateEmailDraft";
 import { validateUploadedAttachment } from "@/lib/validateUploadedAttachment";
 import { MAX_BATCH_DRAFTS } from "@/lib/gmailBatchDrafts";
 import { prepareGmailDraftsRequestSchema } from "@/lib/schemas/emailDraftSchema";
+import { createHash } from "node:crypto";
+import type { GmailDraftSnapshot } from "./gmailDraftOperations";
 
 export class InvalidPreparationError extends Error {
   constructor(
@@ -61,6 +63,7 @@ export async function prepareGmailMessages(
   }
 
   const attachments: EmailAttachment[] = [];
+  const snapshotAttachments: GmailDraftSnapshot["attachments"] = [];
   const fingerprintAttachments: Record<
     "resume" | "headshot",
     File | null
@@ -101,13 +104,26 @@ export async function prepareGmailMessages(
     }
 
     fingerprintAttachments[kind] = entry;
+    const content = Buffer.from(
+      await entry.arrayBuffer()
+    );
 
     attachments.push({
       filename: entry.name,
-      content: Buffer.from(await entry.arrayBuffer()),
+      content,
       ...(entry.type
         ? { contentType: entry.type }
         : {}),
+    });
+
+    snapshotAttachments.push({
+      kind,
+      filename: entry.name,
+      contentType: entry.type,
+      size: content.length,
+      sha256: createHash("sha256")
+        .update(content)
+        .digest("hex"),
     });
   }
 
@@ -136,6 +152,12 @@ export async function prepareGmailMessages(
         draft,
         attachments
       ),
+      snapshot: {
+        to: draft.to.trim().toLowerCase(),
+        subject: draft.subject,
+        bodyMarkdown: draft.body,
+        attachments: snapshotAttachments,
+      }
     }))
   );
 

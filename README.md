@@ -1,133 +1,107 @@
-
 # Outreach Assistant
 
-A personalized email campaign builder built with Next.js, React, and TypeScript.
+**Turn spreadsheet contacts into personalized outreach—without repetitive copy-and-paste.**
 
-[**Live Application**](https://luminous-tulumba-6edb1a.netlify.app/) · [**Interactive Demo**](https://luminous-tulumba-6edb1a.netlify.app/demo)
+[Explore the interactive demo](https://luminous-tulumba-6edb1a.netlify.app/demo) · [View the project landing page](https://luminous-tulumba-6edb1a.netlify.app/) · [Source code](https://github.com/lightsage88/outreach-assistant)
 
-## Overview
+## Why I built it
 
-Outreach Assistant helps turn spreadsheet contact lists into personalized email drafts.
+As an opera singer and software developer, I frequently need to contact artistic administrators, agents, and casting teams. Each message needs personal details, the right recipient, and sometimes a résumé or headshot. Doing that manually is tedious and error-prone.
 
-The application supports importing recipient data, validating contact information, customizing message templates, previewing individualized drafts, and exporting campaign data.
+Outreach Assistant is a TypeScript/Next.js project that turns tab-separated contact lists into personalized, validated email drafts. Its public demo lets visitors explore the workflow using fictional contacts. Its private development workspace can create **Gmail drafts only**—it never sends messages.
 
-I started this project to streamline professional outreach for work as an actor and opera singer while exploring practical application architecture, data validation, and modern React development. tl;dr: I didn't want to copy and paste an email to every conductor, director, and general manager on the planet while making small changes to who I was addressing. lol
+## What it does
 
-## Features
+**Available in the public demo**
+- Paste tab-separated (TSV) contacts, including custom spreadsheet columns.
+- Edit and validate individual contacts; see which records need attention.
+- Customize email subject and body templates with placeholders such as {{firstName}} and {{organization}}.
+- Review individualized messages, including formatted Markdown and links.
+- Export campaign data as CSV.
+- Explore safely with fictional data; the demo does not connect to Gmail.
 
-- **Spreadsheet imports:** Paste tab-separated contact data, including custom columns.
-- **Editable recipients:** Review and correct imported contact information.
-- **Template personalization:** Insert recipient-specific values using placeholders such as `{{firstName}}` and `{{organization}}`.
-- **Validation:** Identify incomplete recipient records and drafts that aren't ready.
-- **Live previews:** Review personalized messages before exporting.
-- **CSV export:** Download ready-to-use campaign data.
-- **Local persistence:** Save private campaign data in browser storage during local development.
-- **Public demo:** Explore the application using fictional contacts without saving changes.
+**Available in the local development workspace**
+- Connect a Gmail account using OAuth.
+- Attach a PDF résumé and an image headshot to a prepared message.
+- Save individual personalized **Gmail drafts**, without sending email.
+- Use MongoDB reservations keyed by Gmail account and SHA-256 message fingerprint to prevent competing requests from creating the same draft concurrently.
+- Record completed and uncertain draft operations, rather than blindly retrying an outcome that might already have succeeded.
+- Retain campaign input and browser-side draft receipts locally.
 
-The application currently prepares Gmail-compatible message data during local development. It does not authenticate with Gmail, create drafts in a Gmail account, or send emails.
+**Not yet implemented:** one-click multi-recipient Gmail draft creation, campaign-level progress/recovery, and a publicly authenticated private workspace.
 
-## Technology Stack
+## Engineering highlights
 
-| Technology | Purpose |
+| Technology | Role |
 | --- | --- |
-| Next.js | App Router, routing, and server endpoints |
-| React | Interactive campaign workspace |
-| TypeScript | Typed application data and components |
-| Zod | Request validation |
-| Papa Parse | Spreadsheet data parsing |
-| Lodash | Data transformation utilities |
-| Netlify | Deployment and hosting |
+| Next.js, React, TypeScript | App Router, reusable campaign editor, and typed server APIs |
+| Zod | Server-side request validation |
+| Papa Parse, Lodash | Spreadsheet parsing and data transformation |
+| Gmail API, Google OAuth, Nodemailer | Authenticated draft creation and MIME message construction |
+| MongoDB (Railway) | Atomic reservations and Gmail draft operation tracking |
+| Jest, React Testing Library | Unit and UI tests |
+| Netlify | Public project landing page and interactive demo |
 
-## Architecture
+Key design choices:
 
-The application separates campaign processing from the user interface.
+- **Separation of concerns:** parsing, validation, template rendering, MIME preparation, Gmail access, and database operations live in distinct modules.
+- **Server authority:** the server validates incoming drafts and computes its own fingerprint, including attachment contents; it does not trust a client-provided fingerprint.
+- **Duplicate protection:** a MongoDB unique index on account identity and message fingerprint permits only one reservation for a given account and draft. This is not a guarantee of exactly-once execution across Gmail and MongoDB.
+- **Conservative failure handling:** if Gmail's response is uncertain, the app records an uncertain operation and does not automatically create another copy.
+- **Privacy boundary:** the hosted demo uses fictional contacts and does not expose Gmail or database credentials.
 
-- `src/components/OutreachWorkspace.tsx` — Interactive campaign editor and preview.
-- `src/lib/` — Parsing, validation, template rendering, draft generation, CSV export, and persistence utilities.
-- `src/app/types/` — Shared TypeScript data models.
-- `src/app/demo/` — Public demonstration using fictional campaign data.
-- `src/app/workspace/` — Development-only private workspace.
-- `src/app/api/gmail/prepare-drafts/` — Development-only endpoint for preparing Gmail-compatible message data.
+## Run locally
 
-The public demo and private workspace reuse the same workspace component with different modes.
+Prerequisites: a Node.js version supported by Next.js 16 and npm.
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js compatible with Next.js 16
-- npm
-
-### Installation
-
-Clone the repository:
-
-```bash
+~~~bash
 git clone https://github.com/lightsage88/outreach-assistant.git
 cd outreach-assistant
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Start the development server:
-
-```bash
 npm run dev
-```
+~~~
 
-Open [http://localhost:3000](http://localhost:3000).
+Open http://localhost:3000/demo for the fictional-contact demo, or http://localhost:3000/workspace for the development-only private workspace.
 
-Available routes:
+For Gmail or MongoDB development, copy the variable names in **.env.example** into a local **.env.local** and supply your own credentials:
 
-- `/` — Portfolio landing page
-- `/demo` — Interactive public demo
-- `/workspace` — Private-mode workspace, available during development
+- GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+- GOOGLE_REDIRECT_URI
+- SESSION_PASSWORD (at least 32 characters)
+- MONGODB_URI (a MongoDB connection string accessible from your machine)
 
-## Development Checks
+Never commit **.env.local** or share live database/OAuth secrets. Local Gmail integration also requires an appropriately configured Google OAuth application and a running MongoDB database.
 
-```bash
-npm run lint
+## Checks
+
+~~~bash
+npm test -- --runInBand
 npx tsc --noEmit
+npm run lint
 npm run build
-```
+~~~
 
-## Deployment and Privacy
+## Project structure
 
-The public application is hosted on Netlify.
+- **src/components/OutreachWorkspace.tsx** — campaign editing, validation feedback, and previews
+- **src/lib/** — spreadsheet parsing, templating, attachment validation, and draft preparation
+- **src/lib/server/** — Gmail OAuth, MongoDB connection, draft reservation/tracking, and Gmail API calls
+- **src/app/api/gmail/** — development-only Gmail preparation/creation endpoints
+- **src/app/demo/** — public fictional-data demo
+- **src/app/workspace/** — local development-only private workspace
 
-The production deployment restricts access to the private workspace and the Gmail preparation API. The workspace returns a 404 response, while the API rejects POST requests with HTTP 403.
+## Coming next
 
-The interactive demo uses fictional contacts. Demo edits are not persisted, and no emails are sent.
+1. Automated tests of duplicate handling and ambiguous Gmail outcomes.
+2. Multi-recipient draft creation with progress and per-recipient results.
+3. Safe recovery/reconciliation of interrupted campaigns.
+4. UI polish, stronger documentation, and a clear personal portfolio case study.
+5. Optional research assistance for validating professional contacts.
 
-Private campaign persistence uses browser localStorage during development. It is not a substitute for encrypted storage or authenticated multi-user access.
+The public demo is intentionally separate from the private Gmail workflow. Production Gmail functionality would require additional authentication and security work.
 
-## Roadmap
+## About the developer
 
-Planned improvements include:
+Created by **Adrian Rosales**, a software developer and professional opera singer.
 
-- Rich HTML email composition
-- Clickable, labeled media links
-- PDF resume and headshot attachments
-- Improved responsive workspace styling
-- Automated tests for campaign-processing utilities
-- Authenticated access to private campaign functionality
-- Gmail integration for creating actual drafts
-- AI feature to ensure that who I'm addressing is still with the company, alive, etc.
-
-These features are planned and are not part of the current public demo.
-
-## Project Status
-
-Active development. The public demo is available as a portfolio preview while additional functionality & styling are being built.
-
-## Author
-
-Adrian Rosales
-
-[GitHub](https://github.com/lightsage88)
-[Portfolio](https://adrian-rosales.tech)
-[Arts Site](https://adrian-rosales.art)
+[GitHub](https://github.com/lightsage88) · [Developer portfolio](https://adrian-rosales.tech) · [Performing arts site](https://adrian-rosales.art)

@@ -13,6 +13,14 @@ import { createGoogleOAuthClient } from
   "@/lib/server/googleOAuth";
 import { GmailNotConnectedError } from
   "@/lib/server/createGmailDraft";
+import { compareGmailDraftBody } from
+  "@/lib/server/compareGmailDraftBody";
+import { compareGmailDraftAttachments } from
+  "@/lib/server/compareGmailDraftAttachments";
+import {
+  evaluateDraftCandidate,
+  type CandidateEvidence,
+} from "@/lib/server/evaluateDraftCandidate";
 
 export async function GET(request: Request) {
   if (process.env.NODE_ENV !== "development") {
@@ -96,8 +104,8 @@ export async function GET(request: Request) {
     const candidates = [];
 
     for (const message of response.data.messages ?? []) {
-      if (!message.id) continue;
-
+      const messageId = message.id;
+      if (!messageId) continue;
       // Read only the headers needed for this first stage.
       const details = await gmail.users.messages.get({
         userId: "me",
@@ -122,18 +130,66 @@ export async function GET(request: Request) {
           snapshot.to
         );
 
-      const subjectComparison =
+      const subjectComparison: CandidateEvidence["subject"] =
         typeof subject !== "string"
           ? "unavailable"
           : subject.trim() === snapshot.subject.trim()
             ? "match"
             : "different";
 
-      candidates.push({
-        messageId: message.id,
-        subjectLine: subject ?? null,
+      // Begin with the evidence we already know.
+      const evidence: CandidateEvidence = {
         recipient: recipientComparison,
         subject: subjectComparison,
+        body: "not-checked",
+        attachments: "not-checked",
+      };
+
+      // Only examine full content when the headers match.
+      if (
+        recipientComparison === "match" &&
+        subjectComparison === "match"
+      ) {
+        const fullMessage = await gmail.users.messages.get({
+          userId: "me",
+          id: messageId,
+          format: "full",
+        });
+
+        const payload = fullMessage.data.payload;
+
+        evidence.body = compareGmailDraftBody(
+          payload,
+          snapshot.bodyMarkdown
+        );
+
+        // Only examine attachments when the body matches.
+        if (evidence.body === "match") {
+          evidence.attachments =
+            await compareGmailDraftAttachments(
+              payload,
+              snapshot.attachments,
+              async attachmentId => {
+                const attachment =
+                  await gmail.users.messages.attachments.get({
+                    userId: "me",
+                    messageId,
+                    id: attachmentId,
+                  });
+
+                return attachment.data.data ?? null;
+              }
+            );
+        }
+      }
+
+      const verdict = evaluateDraftCandidate(evidence);
+
+      candidates.push({
+        messageId,
+        subjectLine: subject ?? null,
+        ...evidence,
+        verdict,
       });
     }
 
@@ -141,7 +197,7 @@ export async function GET(request: Request) {
       {
         fingerprint,
         searchScope: "sent",
-        comparisonLevel: "headers-only",
+        comparisonLevel: "complete-candidate-evaluation",
         candidates,
         nextPageToken: response.data.nextPageToken ?? null,
         hasMore: Boolean(response.data.nextPageToken),

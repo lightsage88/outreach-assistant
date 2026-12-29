@@ -107,25 +107,31 @@ describe("Sent message candidate pagination", () => {
 
     expect(firstData).toMatchObject({
       searchScope: "sent",
-      comparisonLevel: "headers-only",
+      comparisonLevel: "complete-candidate-evaluation",
       hasMore: true,
       nextPageToken: "page-two",
     });
 
-    expect(firstData.candidates).toEqual([
-      {
-        messageId: "sent-1",
-        subjectLine: "Expected subject",
-        recipient: "match",
-        subject: "match",
-      },
-      {
-        messageId: "sent-2",
-        subjectLine: "Different subject",
-        recipient: "different",
-        subject: "different",
-      },
-    ]);
+    expect(firstData.candidates).toMatchObject([
+    {
+      messageId: "sent-1",
+      subjectLine: "Expected subject",
+      recipient: "match",
+      subject: "match",
+      body: "unavailable",
+      attachments: "not-checked",
+      verdict: "inconclusive",
+    },
+    {
+      messageId: "sent-2",
+      subjectLine: "Different subject",
+      recipient: "different",
+      subject: "different",
+      body: "not-checked",
+      attachments: "not-checked",
+      verdict: "different",
+    },
+  ]);
 
     const second = await GET(
       new Request(
@@ -164,6 +170,92 @@ describe("Sent message candidate pagination", () => {
       metadataHeaders: ["To", "Subject"],
     });
 
-    expect(get).toHaveBeenCalledTimes(3);
+    expect(get).toHaveBeenCalledTimes(5);
   });
+
+  it("verifies the body and attachments for a promising Sent candidate", async () => {
+    const list = jest.fn().mockResolvedValue({
+      data: {
+        messages: [{ id: "sent-verified" }],
+      },
+    });
+
+    const get = jest.fn()
+      .mockResolvedValueOnce({
+        data: {
+          id: "sent-verified",
+          payload: {
+            headers: [
+              {
+                name: "To",
+                value: "director@example.com",
+              },
+              {
+                name: "Subject",
+                value: "Expected subject",
+              },
+            ],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          id: "sent-verified",
+          payload: {
+            mimeType: "text/plain",
+            body: {
+              data: Buffer.from("Hello").toString("base64url"),
+            },
+          },
+        },
+      });
+
+    const attachmentGet = jest.fn();
+
+    (google.gmail as jest.Mock).mockReturnValue({
+      users: {
+        messages: {
+          list,
+          get,
+          attachments: { get: attachmentGet },
+        },
+      },
+    });
+
+    const response = await GET(new Request(baseUrl));
+
+    expect(response.status).toBe(200);
+
+    const data = await response.json();
+
+    expect(data.candidates).toMatchObject([
+      {
+        messageId: "sent-verified",
+        subjectLine: "Expected subject",
+        recipient: "match",
+        subject: "match",
+        body: "match",
+        attachments: "match",
+        verdict: "matching-content",
+      },
+    ]);
+
+    expect(get).toHaveBeenNthCalledWith(1, {
+      userId: "me",
+      id: "sent-verified",
+      format: "metadata",
+      metadataHeaders: ["To", "Subject"],
+    });
+
+    expect(get).toHaveBeenNthCalledWith(2, {
+      userId: "me",
+      id: "sent-verified",
+      format: "full",
+    });
+
+    // The saved snapshot contains no attachments,
+    // and neither does the Gmail fixture.
+    expect(attachmentGet).not.toHaveBeenCalled();
+  });
+
 });

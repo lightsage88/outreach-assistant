@@ -12,6 +12,7 @@ import { renderEmailHtml } from "@/lib/renderHtmlEmail";
 import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachment";
 import useLocalStorageState from "use-local-storage-state";
 import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
+import UncertainDraftsPanel from "./UncertainDraftsPanel";
 import {
   MAX_BATCH_DRAFTS,
   runGmailDraftBatch,
@@ -1178,6 +1179,10 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
                 </div>
               )}
             </div>
+          )}
+
+          {mode === "private" && gmailConnected && (
+            <UncertainDraftsPanel />
           )}
 
           {preparedDraftCount !== null && (

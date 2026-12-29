@@ -41,12 +41,23 @@ export async function GET(request: Request) {
     return new Response("Not found", { status: 404 });
   }
 
-  const fingerprint = new URL(request.url)
-    .searchParams.get("fingerprint");
+  const searchParams = new URL(request.url).searchParams;
+  const fingerprint = searchParams.get("fingerprint");
+  const pageToken = searchParams.get("pageToken");
 
   if (!fingerprint || !/^[a-f0-9]{64}$/.test(fingerprint)) {
     return Response.json(
       { error: "A valid fingerprint is required." },
+      { status: 400 }
+    );
+  }
+
+  if (
+  pageToken !== null &&
+  (!pageToken.trim() || pageToken.length > 2048)
+  ) {
+    return Response.json(
+      { error: "Invalid page token." },
       { status: 400 }
     );
   }
@@ -104,7 +115,8 @@ export async function GET(request: Request) {
     const response = await gmail.users.drafts.list({
       userId: "me",
       q: `to:${recipient}`,
-      maxResults: 50,
+      maxResults: 10,
+      ...(pageToken ? { pageToken } : {}),
     });
 
     // Step 5: Retrieve headers for a small number of candidates.
@@ -112,7 +124,7 @@ export async function GET(request: Request) {
 
     const candidates = [];
         
-    for (const draft of listedDrafts.slice(0, 10)) {
+    for (const draft of listedDrafts) {
       if (!draft.id) continue;
 
       // 1. Retrieve inexpensive message headers.
@@ -215,9 +227,8 @@ export async function GET(request: Request) {
         recipient,
         comparisonLevel: "complete-candidate-evaluation",
         candidates,
-        hasMore:
-          Boolean(response.data.nextPageToken) ||
-          listedDrafts.length > 10,
+        nextPageToken: response.data.nextPageToken ?? null,
+        hasMore: Boolean(response.data.nextPageToken),
       },
       {
         headers: {

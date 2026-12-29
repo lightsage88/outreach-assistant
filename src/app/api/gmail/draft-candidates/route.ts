@@ -1,6 +1,7 @@
 
 import { google } from "googleapis";
-
+import { compareGmailDraftBody } from
+  "@/lib/server/compareGmailDraftBody";
 import {
   getConnectedGmailAccountKey,
 } from "@/lib/server/getConnectedGmailAccountKey";
@@ -115,12 +116,38 @@ export async function GET(request: Request) {
             header.name?.toLowerCase() === "subject"
         )?.value ?? "";
 
+            
+      const subjectMatches =
+        subject.trim() ===
+        operation.snapshot.subject.trim();
+
+      let bodyComparison:
+        | "match"
+        | "different"
+        | "unavailable"
+        | "not-checked" = "not-checked";
+
+      if (subjectMatches) {
+        // Only download the full message when
+        // its subject passes the cheaper comparison.
+        const fullDraft = await gmail.users.drafts.get({
+          userId: "me",
+          id: draft.id,
+          format: "full",
+        });
+
+        bodyComparison = compareGmailDraftBody(
+          fullDraft.data.message?.payload,
+          operation.snapshot.bodyMarkdown
+        );
+      }
+
       candidates.push({
         draftId: draft.id,
         messageId: details.data.message?.id,
         subject,
-        subjectMatches:
-          subject.trim() === operation.snapshot.subject.trim(),
+        subjectMatches,
+        bodyComparison,
       });
     }
 
@@ -128,7 +155,7 @@ export async function GET(request: Request) {
       {
         fingerprint,
         recipient,
-        comparisonLevel: "subject-only",
+        comparisonLevel: "subject-and-body",
         candidates,
         hasMore:
           Boolean(response.data.nextPageToken) ||

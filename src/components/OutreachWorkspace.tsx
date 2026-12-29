@@ -148,15 +148,8 @@ useEffect(() => {
 
 
   useEffect(() => {
-    if (mode !== "private") {
-        //TODO: Calling setState synchronously can cause cascading renders that can hurt performance.
-        setRecipients(demoCampaign.recipients);
-        setSubjectTemplate(demoCampaign.subjectTemplate);
-        setBodyTemplate(demoCampaign.bodyTemplate);
-        setPreviewRecipientId(demoCampaign.recipients[0]?.id ?? "");
-        setCampaignLoaded(true);
-        return;
-    }
+    if (mode !== "private") return;
+    
     try {
       const saved = loadCampaign();
       if (saved) {

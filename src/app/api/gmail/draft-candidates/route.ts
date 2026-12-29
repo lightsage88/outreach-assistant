@@ -104,7 +104,6 @@ export async function GET(request: Request) {
         userId: "me",
         id: draft.id,
         format: "metadata",
-        // metadataHeaders: ["To", "Subject"],
       });
 
       const headers =

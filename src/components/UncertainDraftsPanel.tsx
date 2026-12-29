@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import DraftCandidateInspector from "./DraftCandidateInspector";
 
 type UncertainDraft = {
   fingerprint: string;
@@ -15,6 +16,8 @@ export default function UncertainDraftsPanel() {
     useState<UncertainDraft[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [expandedFingerprint, setExpandedFingerprint] =
+  useState<string | null>(null);
 
   async function loadUncertainDrafts() {
     if (isLoading) return;
@@ -38,7 +41,7 @@ export default function UncertainDraftsPanel() {
       if (!Array.isArray(data.operations)) {
         throw new Error("Unexpected response.");
       }
-
+      setExpandedFingerprint(null);
       setOperations(data.operations);
     } catch {
       setError("Unable to load uncertain drafts.");
@@ -81,7 +84,27 @@ export default function UncertainDraftsPanel() {
                   {operation.snapshot?.subject ||
                     "No subject stored"}
                 </span>
-              </li>
+                <button
+                    type="button"
+                    onClick={() =>
+                        setExpandedFingerprint(current =>
+                        current === operation.fingerprint
+                            ? null
+                            : operation.fingerprint
+                        )
+                    }
+                    >
+                    {expandedFingerprint === operation.fingerprint
+                        ? "Hide candidates"
+                        : "Inspect candidates"}
+                </button>
+                {expandedFingerprint === operation.fingerprint && (
+                <DraftCandidateInspector
+                    key={operation.fingerprint}
+                    fingerprint={operation.fingerprint}
+                />
+            )}
+            </li>
             ))}
           </ul>
         )

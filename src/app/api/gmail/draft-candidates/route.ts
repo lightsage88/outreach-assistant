@@ -213,7 +213,7 @@ export async function GET(request: Request) {
       candidates.push({
         draftId: draft.id,
         messageId: details.data.message?.id,
-        subject: subject ?? null,
+        subjectLine: subject ?? null,
         subjectMatches: subjectComparison === "match",
         ...evidence,
         verdict,

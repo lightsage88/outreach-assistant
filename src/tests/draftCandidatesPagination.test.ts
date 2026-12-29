@@ -90,7 +90,10 @@ describe("Gmail draft candidate pagination", () => {
     expect(first.status).toBe(200);
 
     const firstData = await first.json();
-
+    expect(firstData.candidates[0]).toMatchObject({
+    subjectLine: "Different subject",
+    subject: "different",
+    });
     expect(firstData.candidates.map(
       (candidate: { draftId: string }) => candidate.draftId
     )).toEqual(["draft-1", "draft-2"]);

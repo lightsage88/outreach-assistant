@@ -74,4 +74,164 @@ describe("UncertainDraftsPanel", () => {
       await screen.findByText("No uncertain drafts found.")
     ).toBeInTheDocument();
   });
+
+
+  it("inspects candidate evidence on demand", async () => {
+    const fingerprint = "a".repeat(64);
+
+    const mockFetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          operations: [{
+            fingerprint,
+            recipientEmail: "director@example.com",
+            snapshot: { subject: "Audition inquiry" },
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            draftId: "draft-7",
+            subjectLine: "Audition inquiry",
+            verdict: "matching-content",
+            recipient: "match",
+            subject: "match",
+            body: "match",
+            attachments: "match",
+          }],
+          nextPageToken: "second-page",
+          hasMore: true,
+        }),
+      });
+
+    globalThis.fetch = mockFetch as typeof fetch;
+
+    render(<UncertainDraftsPanel />);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Load uncertain drafts",
+      })
+    );
+
+    await screen.findByText("director@example.com");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Inspect candidates",
+      })
+    );
+
+    expect(
+      await screen.findByText("Verdict: matching content")
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Load more candidates",
+      })
+    ).toBeInTheDocument();
+
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      `/api/gmail/draft-candidates?fingerprint=${fingerprint}`,
+      {
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }
+    );
+  });
+  
+
+  it("loads another page while preserving existing candidates", async () => {
+    const fingerprint = "a".repeat(64);
+
+    const candidate = (id: string, subjectLine: string) => ({
+      draftId: id,
+      subjectLine,
+      verdict: "matching-content",
+      recipient: "match",
+      subject: "match",
+      body: "match",
+      attachments: "match",
+    });
+
+    const mockFetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          operations: [{
+            fingerprint,
+            recipientEmail: "director@example.com",
+            snapshot: { subject: "Audition inquiry" },
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [candidate("draft-1", "First candidate")],
+          nextPageToken: "page-two",
+          hasMore: true,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [candidate("draft-2", "Second candidate")],
+          nextPageToken: null,
+          hasMore: false,
+        }),
+      });
+
+    globalThis.fetch = mockFetch as typeof fetch;
+
+    render(<UncertainDraftsPanel />);
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Load uncertain drafts",
+    }));
+
+    await screen.findByText("director@example.com");
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Inspect candidates",
+    }));
+
+    expect(
+      await screen.findByText("First candidate")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Load more candidates",
+    }));
+
+    expect(
+      await screen.findByText("Second candidate")
+    ).toBeInTheDocument();
+
+    // The original result must still be displayed.
+    expect(
+      screen.getByText("First candidate")
+    ).toBeInTheDocument();
+
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      3,
+      `/api/gmail/draft-candidates?fingerprint=${fingerprint}&pageToken=page-two`,
+      {
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }
+    );
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Load more candidates",
+      })
+    ).not.toBeInTheDocument();
+  });
+
 });

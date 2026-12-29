@@ -28,6 +28,12 @@ describe("prepareGmailMessages", () => {
     const result = await prepareGmailMessages(formData);
 
     expect(result.count).toBe(1);
+    expect(result.drafts[0].snapshot).toEqual({
+      to: draft.to,
+      subject: draft.subject,
+      bodyMarkdown: draft.body,
+      attachments: [],
+    });
     expect(result.acceptedAttachmentCount).toBe(0);
     expect(result.drafts[0].raw).toMatch(
       /^[A-Za-z0-9_-]+$/

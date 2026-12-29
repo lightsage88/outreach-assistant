@@ -37,7 +37,8 @@ export async function validateUploadedAttachment(
   // Confirm actual content matches the filename
   // and any MIME type declared by the browser.
   const matches =
-    detected?.extension === expectedExtension &&
+    detected !== undefined &&
+    detected.extension === expectedExtension &&
     (file.type === "" ||
       detected.mimeType === file.type);
 

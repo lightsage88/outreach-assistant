@@ -89,6 +89,7 @@ export async function POST(request: Request) {
       accountKey,
       fingerprint: draft.fingerprint,
       recipientEmail: draft.to,
+      snapshot: draft.snapshot,
     });
 
     if (reservation === "already-exists") {

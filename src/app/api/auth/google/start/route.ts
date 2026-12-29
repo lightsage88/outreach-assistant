@@ -1,6 +1,7 @@
 
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
+import { CodeChallengeMethod } from "google-auth-library";
 
 import {
   createGoogleOAuthClient,
@@ -40,7 +41,7 @@ export async function GET() {
     scope: GMAIL_SCOPES,
     state,
     code_challenge: codeChallenge,
-    code_challenge_method: "S256",
+    code_challenge_method: CodeChallengeMethod.S256
   });
 
   return NextResponse.redirect(authorizationUrl);

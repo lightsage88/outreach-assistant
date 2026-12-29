@@ -41,18 +41,30 @@ type GmailDraftReceipt = {
 
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
   const [input, setInput] = useState("");
-  const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [previewRecipientId, setPreviewRecipientId] = useState("");
+  const [recipients, setRecipients] = useState<Recipient[]>(
+    mode === "demo" ? demoCampaign.recipients : []
+  );
+  const [previewRecipientId, setPreviewRecipientId] = useState(
+    mode === "demo"
+      ? demoCampaign.recipients[0]?.id ?? ""
+      : ""
+  );
   const [error, setError] = useState("");
   // TODO: Placeholder subject and body templates for now
-  const [subjectTemplate, setSubjectTemplate] = useState("Introduction from {{firstName}}");
-  const [bodyTemplate, setBodyTemplate] = useState(
-    "{{greeting}}\n\nI'm reaching out regarding an opportunity with {{organization}}."
+  const [subjectTemplate, setSubjectTemplate] = useState(
+    mode === "demo"
+      ? demoCampaign.subjectTemplate
+      : "Introduction from {{firstName}}"
   );
+  const [bodyTemplate, setBodyTemplate] = useState(
+  mode === "demo"
+    ? demoCampaign.bodyTemplate
+    : "{{greeting}}\n\nI'm reaching out regarding an opportunity with {{organization}}."
+);
   const [preparedDraftCount, setPreparedDraftCount] = useState<number | null>(null);
   const [gmailPreparationError, setGmailPreparationError] = useState("");
   const [isPreparingGmailDrafts, setIsPreparingGmailDrafts] = useState(false);
-  const [campaignLoaded, setCampaignLoaded] = useState(false);
+  const [campaignLoaded, setCampaignLoaded] = useState(mode === "demo");
   const [storageError, setStorageError] = useState("");
   const [attachments, setAttachments] = useState<
   Record<AttachmentKind, File | null>
@@ -136,15 +148,8 @@ useEffect(() => {
 
 
   useEffect(() => {
-    if (mode === "demo") {
-        //TODO: Calling setState synchronously can cause cascading renders that can hurt performance.
-        setRecipients(demoCampaign.recipients);
-        setSubjectTemplate(demoCampaign.subjectTemplate);
-        setBodyTemplate(demoCampaign.bodyTemplate);
-        setPreviewRecipientId(demoCampaign.recipients[0]?.id ?? "");
-        setCampaignLoaded(true);
-        return;
-    }
+    if (mode !== "private") return;
+    
     try {
       const saved = loadCampaign();
       if (saved) {

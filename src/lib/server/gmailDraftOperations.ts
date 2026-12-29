@@ -6,6 +6,19 @@ import {
 
 import { getMongoClient } from "./mongodb";
 
+export type GmailDraftSnapshot = {
+  to: string;
+  subject: string;
+  bodyMarkdown: string;
+  attachments: Array<{
+    kind: "resume" | "headshot";
+    filename: string;
+    contentType: string;
+    size: number;
+    sha256: string;
+  }>;
+}
+
 export type GmailDraftOperation = {
   accountKey: string;
   fingerprint: string;
@@ -14,6 +27,7 @@ export type GmailDraftOperation = {
   gmailDraftId?: string;
   createdAt: Date;
   updatedAt: Date;
+  snapshot?: GmailDraftSnapshot;
 };
 
 let collectionPromise:
@@ -52,7 +66,7 @@ export function getDraftOperationsCollection() {
 
 type ReservationInput = Pick<
   GmailDraftOperation,
-  "accountKey" | "fingerprint" | "recipientEmail"
+  "accountKey" | "fingerprint" | "recipientEmail" | "snapshot"
 >;
 
 export async function reserveDraftOperation(
@@ -97,7 +111,6 @@ export async function getDraftOperation(
   fingerprint: string
 ) {
   const collection = await getDraftOperationsCollection();
-
   return collection.findOne({
     accountKey,
     fingerprint,
@@ -152,4 +165,29 @@ export async function markDraftOperationUncertain(
       },
     }
   );
+}
+
+export async function listUncertainDraftOperations(accountKey: string) {
+  const collection = await getDraftOperationsCollection();
+
+  return collection
+    .find(
+      {
+        accountKey,
+        status: "uncertain",
+      },
+      {
+        projection: {
+          _id: 0,
+          fingerprint: 1,
+          recipientEmail: 1,
+          "snapshot.subject": 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      }
+    )
+    .sort({ updatedAt: -1 })
+    .limit(25)
+    .toArray();
 }

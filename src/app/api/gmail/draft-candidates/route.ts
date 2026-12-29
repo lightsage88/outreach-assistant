@@ -46,7 +46,6 @@ export async function GET(request: Request) {
       accountKey,
       fingerprint
     );
-    console.log("operation", operation);
 
     if (!operation || operation.status !== "uncertain") {
       return Response.json(
@@ -93,18 +92,48 @@ export async function GET(request: Request) {
       maxResults: 50,
     });
 
-    // Step 5: Return candidates, not confirmed matches.
+    // Step 5: Retrieve headers for a small number of candidates.
+    const listedDrafts = response.data.drafts ?? [];
+
+    const candidates = [];
+
+    for (const draft of listedDrafts.slice(0, 10)) {
+      if (!draft.id) continue;
+
+      const details = await gmail.users.drafts.get({
+        userId: "me",
+        id: draft.id,
+        format: "metadata",
+        // metadataHeaders: ["To", "Subject"],
+      });
+
+      const headers =
+        details.data.message?.payload?.headers ?? [];
+
+      const subject =
+        headers.find(
+          header =>
+            header.name?.toLowerCase() === "subject"
+        )?.value ?? "";
+
+      candidates.push({
+        draftId: draft.id,
+        messageId: details.data.message?.id,
+        subject,
+        subjectMatches:
+          subject.trim() === operation.snapshot.subject.trim(),
+      });
+    }
+
     return Response.json(
       {
         fingerprint,
         recipient,
-        candidates: (response.data.drafts ?? []).map(
-          draft => ({
-            draftId: draft.id,
-            messageId: draft.message?.id,
-          })
-        ),
-        hasMore: Boolean(response.data.nextPageToken),
+        comparisonLevel: "subject-only",
+        candidates,
+        hasMore:
+          Boolean(response.data.nextPageToken) ||
+          listedDrafts.length > 10,
       },
       {
         headers: {
@@ -112,6 +141,7 @@ export async function GET(request: Request) {
         },
       }
     );
+
   } catch (error) {
     if (error instanceof GmailNotConnectedError) {
       return Response.json(

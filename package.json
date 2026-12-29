@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "file-type-checker": "^1.1.7",
+    "google-auth-library": "^11.4.1",
     "googleapis": "^190.0.0",
     "html-to-text": "^10.0.1",
     "iron-session": "^9.1.0",

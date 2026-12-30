@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ReconciliationReviewHistory from "./ReconciliationReviewHistory";
 import DraftCandidateInspector from "./DraftCandidateInspector";
 
 type UncertainDraft = {
@@ -19,6 +20,8 @@ export default function UncertainDraftsPanel() {
   const [expandedFingerprint, setExpandedFingerprint] =
   useState<string | null>(null);
   const [expandedSentFingerprint, setExpandedSentFingerprint] =
+  useState<string | null>(null);
+  const [expandedReviewFingerprint, setExpandedReviewFingerprint] =
   useState<string | null>(null);
 
   async function loadUncertainDrafts() {
@@ -45,6 +48,7 @@ export default function UncertainDraftsPanel() {
       }
       setExpandedFingerprint(null);
       setExpandedSentFingerprint(null);
+      setExpandedReviewFingerprint(null);
       setOperations(data.operations);
     } catch {
       setError("Unable to load uncertain drafts.");
@@ -130,6 +134,27 @@ export default function UncertainDraftsPanel() {
                 <DraftCandidateInspector
                   fingerprint={operation.fingerprint}
                   scope="sent"
+                />
+              )}
+              {/* REVIEW HISTORY */}
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedReviewFingerprint(current =>
+                    current === operation.fingerprint
+                      ? null
+                      : operation.fingerprint
+                  )
+                }
+              >
+                {expandedReviewFingerprint === operation.fingerprint
+                  ? "Hide review history"
+                  : "View review history"}
+              </button>
+
+              {expandedReviewFingerprint === operation.fingerprint && (
+                <ReconciliationReviewHistory
+                  fingerprint={operation.fingerprint}
                 />
               )}
             </li>

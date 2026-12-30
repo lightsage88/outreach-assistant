@@ -301,5 +301,78 @@ describe("UncertainDraftsPanel", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("loads review history only when requested", async () => {
+    const fingerprint = "a".repeat(64);
 
+    const mockFetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          operations: [{
+            fingerprint,
+            recipientEmail: "director@example.com",
+            snapshot: {
+              subject: "Audition inquiry",
+            },
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          reviews: [{
+            reviewedAt: "2026-12-29T20:00:00.000Z",
+            choice: {
+              kind: "keep-uncertain",
+              note: "Awaiting manual verification.",
+            },
+          }],
+        }),
+      });
+
+    globalThis.fetch = mockFetch as typeof fetch;
+
+    render(<UncertainDraftsPanel />);
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Load uncertain drafts",
+    }));
+
+    await screen.findByText("director@example.com");
+
+    // Loading operations must not trigger a history lookup.
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "View review history",
+    }));
+
+    expect(
+      await screen.findByText("Awaiting manual verification.")
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Further investigation needed")
+    ).toBeInTheDocument();
+
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      `/api/gmail/reconciliation-reviews?fingerprint=${fingerprint}`,
+      {
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }
+    );
+
+    // Neither Drafts nor Sent should have been searched.
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Hide review history",
+    }));
+
+    expect(
+      screen.queryByText("Awaiting manual verification.")
+    ).not.toBeInTheDocument();
+  });
 });

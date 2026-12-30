@@ -7,7 +7,8 @@ type Comparison = "match" | "different" |
   "unavailable" | "not-checked";
 
 type Candidate = {
-  draftId: string;
+  draftId?: string;
+  messageId?: string;
   subjectLine: string | null;
   recipient: Comparison;
   subject: Comparison;
@@ -26,11 +27,19 @@ const checks = [
   "recipient", "subject", "body", "attachments",
 ] as const;
 
+type SearchScope = "drafts" | "sent";
+
 export default function DraftCandidateInspector({
   fingerprint,
+  scope = "drafts"
 }: {
   fingerprint: string;
+  scope?: SearchScope;
 }) {
+  const apiPath =
+  scope === "sent"
+    ? "/api/gmail/sent-candidates"
+    : "/api/gmail/draft-candidates";
   const [page, setPage] = useState<CandidatePage | null>(null);
   const [error, setError] = useState("");
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -45,7 +54,7 @@ export default function DraftCandidateInspector({
         const params = new URLSearchParams({ fingerprint });
 
         const response = await fetch(
-          `/api/gmail/draft-candidates?${params}`,
+          `${apiPath}?${params}`,
           {
             cache: "no-store",
             signal: controller.signal,
@@ -78,8 +87,12 @@ export default function DraftCandidateInspector({
         controller.abort();
         loadMoreController.current?.abort();
     };
-  }, [fingerprint]);
+  }, [fingerprint, apiPath]);
 
+    const getCandidateId = (candidate: Candidate) =>
+    scope === "sent"
+      ? candidate.messageId
+      : candidate.draftId;
 
     async function handleLoadMore() {
     const token = page?.nextPageToken;
@@ -131,14 +144,16 @@ export default function DraftCandidateInspector({
 
         const combined = [...current.candidates];
         const seen = new Set(
-            combined.map(candidate => candidate.draftId)
+          combined.map(getCandidateId)
         );
 
         for (const candidate of next.candidates) {
-            if (!seen.has(candidate.draftId)) {
-            seen.add(candidate.draftId);
+          const id = getCandidateId(candidate);
+
+          if (id && !seen.has(id)) {
+            seen.add(id);
             combined.push(candidate);
-            }
+          }
         }
 
         return {
@@ -163,8 +178,11 @@ export default function DraftCandidateInspector({
 
   return (
     <div aria-label="Gmail candidate inspection">
-      <h4>Candidate drafts (read-only)</h4>
-
+    <h4>
+      {scope === "sent"
+        ? "Sent message candidates (read-only)"
+        : "Candidate drafts (read-only)"}
+    </h4>
       {!page && !error && (
         <p role="status">Checking Gmail drafts...</p>
       )}
@@ -178,7 +196,7 @@ export default function DraftCandidateInspector({
           ) : (
             <ul aria-label="Gmail draft candidates">
               {page.candidates.map(candidate => (
-                <li key={candidate.draftId}>
+                <li key={getCandidateId(candidate)}>
                   <strong>
                     {candidate.subjectLine || "(No subject)"}
                   </strong>
@@ -218,8 +236,9 @@ export default function DraftCandidateInspector({
             </div>
             ) : (
             <p role="status">
-                No further draft pages reported. This does
-                not prove Gmail never created the draft.
+              No further {scope === "sent" ? "Sent" : "Draft"} pages
+              reported. This does not prove whether the uncertain
+              operation created a message.
             </p>
             )}
           <p>

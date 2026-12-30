@@ -18,6 +18,8 @@ export default function UncertainDraftsPanel() {
   const [error, setError] = useState("");
   const [expandedFingerprint, setExpandedFingerprint] =
   useState<string | null>(null);
+  const [expandedSentFingerprint, setExpandedSentFingerprint] =
+  useState<string | null>(null);
 
   async function loadUncertainDrafts() {
     if (isLoading) return;
@@ -42,6 +44,7 @@ export default function UncertainDraftsPanel() {
         throw new Error("Unexpected response.");
       }
       setExpandedFingerprint(null);
+      setExpandedSentFingerprint(null);
       setOperations(data.operations);
     } catch {
       setError("Unable to load uncertain drafts.");
@@ -78,32 +81,57 @@ export default function UncertainDraftsPanel() {
           <ul aria-label="Uncertain draft operations">
             {operations.map(operation => (
               <li key={operation.fingerprint}>
-                <strong>{operation.recipientEmail}</strong>
-                {" — "}
-                <span>
-                  {operation.snapshot?.subject ||
-                    "No subject stored"}
-                </span>
-                <button
-                    type="button"
-                    onClick={() =>
-                        setExpandedFingerprint(current =>
-                        current === operation.fingerprint
-                            ? null
-                            : operation.fingerprint
-                        )
-                    }
-                    >
-                    {expandedFingerprint === operation.fingerprint
-                        ? "Hide candidates"
-                        : "Inspect candidates"}
-                </button>
-                {expandedFingerprint === operation.fingerprint && (
+              <strong>{operation.recipientEmail}</strong>
+              {" — "}
+              <span>
+                {operation.snapshot?.subject || "No subject stored"}
+              </span>
+
+              {/* DRAFTS INSPECTOR */}
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedFingerprint(current =>
+                    current === operation.fingerprint
+                      ? null
+                      : operation.fingerprint
+                  )
+                }
+              >
+                {expandedFingerprint === operation.fingerprint
+                  ? "Hide candidates"
+                  : "Inspect candidates"}
+              </button>
+
+              {expandedFingerprint === operation.fingerprint && (
                 <DraftCandidateInspector
-                    key={operation.fingerprint}
-                    fingerprint={operation.fingerprint}
+                  fingerprint={operation.fingerprint}
+                  scope="drafts"
                 />
-            )}
+              )}
+
+              {/* SENT INSPECTOR */}
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedSentFingerprint(current =>
+                    current === operation.fingerprint
+                      ? null
+                      : operation.fingerprint
+                  )
+                }
+              >
+                {expandedSentFingerprint === operation.fingerprint
+                  ? "Hide sent candidates"
+                  : "Inspect sent messages"}
+              </button>
+
+              {expandedSentFingerprint === operation.fingerprint && (
+                <DraftCandidateInspector
+                  fingerprint={operation.fingerprint}
+                  scope="sent"
+                />
+              )}
             </li>
             ))}
           </ul>

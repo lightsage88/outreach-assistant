@@ -234,4 +234,72 @@ describe("UncertainDraftsPanel", () => {
     ).not.toBeInTheDocument();
   });
 
+
+  it("opens Sent evidence without searching Drafts", async () => {
+    const fingerprint = "a".repeat(64);
+
+    const mockFetch = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          operations: [{
+            fingerprint,
+            recipientEmail: "director@example.com",
+            snapshot: { subject: "Audition inquiry" },
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            messageId: "sent-123",
+            subjectLine: "Sent audition inquiry",
+            recipient: "match",
+            subject: "match",
+            body: "match",
+            attachments: "match",
+            verdict: "matching-content",
+          }],
+          nextPageToken: null,
+          hasMore: false,
+        }),
+      });
+
+    globalThis.fetch = mockFetch as typeof fetch;
+
+    render(<UncertainDraftsPanel />);
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Load uncertain drafts",
+    }));
+
+    await screen.findByText("director@example.com");
+
+    fireEvent.click(screen.getByRole("button", {
+      name: "Inspect sent messages",
+    }));
+
+    expect(
+      await screen.findByText("Sent audition inquiry")
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Verdict: matching content")
+    ).toBeInTheDocument();
+
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      `/api/gmail/sent-candidates?fingerprint=${fingerprint}`,
+      {
+        cache: "no-store",
+        signal: expect.any(AbortSignal),
+      }
+    );
+
+    // Opening Sent must not trigger a Drafts search.
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+
 });

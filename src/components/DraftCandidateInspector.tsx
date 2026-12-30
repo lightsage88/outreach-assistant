@@ -113,7 +113,7 @@ export default function DraftCandidateInspector({
         });
 
         const response = await fetch(
-        `/api/gmail/draft-candidates?${params}`,
+        `${apiPath}?${params}`,
         {
             cache: "no-store",
             signal: controller.signal,

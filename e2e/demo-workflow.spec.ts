@@ -6,6 +6,8 @@ test.describe("Outreach Assistant public demo", () => {
     page,
   }) => {
     await page.goto("/demo");
+    // DIAGNOSTIC ONLY: checking for a hydration timing issue.
+    await page.waitForTimeout(2000);
 
     await expect(
       page.getByRole("heading", {
@@ -39,6 +41,8 @@ test.describe("Outreach Assistant public demo", () => {
     page,
   }) => {
     await page.goto("/demo");
+    // DIAGNOSTIC ONLY: checking for a hydration timing issue.
+    await page.waitForTimeout(2000);
 
     const organization = page.getByRole("textbox", {
       name: "Organization for demo-001",

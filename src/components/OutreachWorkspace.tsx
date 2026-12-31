@@ -8,7 +8,6 @@ import { renderTemplate } from "@/lib/renderTemplate";
 import { buildEmailDrafts } from "@/lib/buildEmailDrafts";
 import { buildEmailDraftCsv } from "@/lib/buildEmailDraftCsv";
 import { demoCampaign } from "@/lib/demoCampaign";
-import { renderEmailHtml } from "@/lib/renderHtmlEmail";
 import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachment";
 import useLocalStorageState from "use-local-storage-state";
 import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
@@ -18,6 +17,10 @@ import {
   runGmailDraftBatch,
   type GmailBatchResult,
 } from "@/lib/gmailBatchDrafts";
+import EmailPreview from "./EmailPreview";
+import RecipientsTable, {
+  type EditableRecipientField,
+} from "./RecipientsTable";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
@@ -25,15 +28,6 @@ import type { Recipient } from "@/app/types/recipient";
 type OutreachWorkspaceProps = {
     mode?: "demo" | "private";
 };
-
-// a TS Union Type - variables of type EditableRecipientField
-// can contain any one of those four strings, but nothing else
-type EditableRecipientField = 
-| "email"
-| "firstName"
-| "lastName"
-| "organization"
-| "greeting";
 
 type GmailDraftReceipt = {
   id: string;
@@ -703,88 +697,13 @@ const handleSaveSelectedDraft = async () => {
         {recipients.length === 0 ? (
           <p>No recipients parsed yet.</p>
         ) : (
-          <div className={styles.tableScroll}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Email</th>
-                <th scope="col">Organization</th>
-                <th scope="col">Greeting</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recipients.map(recipient => {
-              const issues = issuesByRecipient[recipient.id] ?? [];
-                return (
-                  <tr key={recipient.id}>
-                    <td>
-                      <input
-                        type="text"
-                        aria-label={`First name for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        placeholder="First name"
-                        value={recipient.firstName ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "firstName", event.target.value)}
-                    />
-                    <input
-                      type="text"
-                      aria-label={`Last name for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                      placeholder="Last name"
-                      value={recipient.lastName ?? ''}
-                      onChange={event => handleRecipientFieldChange(recipient.id, "lastName", event.target.value)}
-                      
-                    />
-                    </td>
-                    <td>
-                      <input 
-                        type="email"
-                        value={recipient.email}
-                        aria-label={`Email for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        onChange={(event => handleRecipientFieldChange(recipient.id, "email", event.target.value))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        aria-label={`Organization for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        value={recipient.organization ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "organization", event.target.value)}
-                        />
-                    </td>
-                    <td>
-                      <input 
-                        type="text"
-                        aria-label={`Greeting for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        placeholder="Dear..."
-                        value={recipient.greeting ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "greeting", event.target.value)}
-                      />
-                    </td>
-                    <td>
-                      {issues.length === 0 ?(<span>Ready</span>) : (
-                        <ul>
-                     {issues.map(issue => (
-                      <li key={`${issue.recipientId}-${issue.type}`}>
-                        {issue.message}
-                      </li>
-                     ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          </div>
-        )}
-        <section>
+          <RecipientsTable
+            recipients={recipients}
+            issuesByRecipient={issuesByRecipient}
+            disabled={isSavingGmailBatch}
+            onChange={handleRecipientFieldChange}
+          />)}
+          <section>
           <h2>Email Template</h2>
           <div>
             <label htmlFor="subject-template">Subject</label>
@@ -904,63 +823,13 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             <p role="alert">{attachmentError}</p>
           )}
         </section>
-        <section>
-          <h2>Email Preview</h2>
-
-          {previewRecipient? (
-            <>
-            <div>
-              <label htmlFor="preview-recipient">
-                Preview Recipient
-              </label>
-              <select
-              id="preview-recipient"
-              value={previewRecipient.id}
-              onChange={event => setPreviewRecipientId(event.target.value)}
-              >
-                {recipients.map(recipient => {
-                  const fullName = [
-                    recipient.firstName,
-                    recipient.lastName
-                  ].filter(Boolean).join(" ");
-
-                  return (
-                    <option
-                      key={recipient.id}
-                      value={recipient.id}
-                    >
-                      {fullName || recipient.email || recipient.id}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-              <p>
-                Previewing email for{" "}
-                <strong>
-                  {previewRecipient.email}
-                </strong>
-              </p>
-
-              <h3>Subject</h3>
-              <p>{renderedSubject}</p>
-
-              <h3>Message</h3>
-              <div
-                className={styles.emailPreview}
-                role="region"
-                aria-label="Rendered email preview"
-                dangerouslySetInnerHTML={{
-                  __html: renderEmailHtml(renderedBody),
-                }}
-              />
-            </>
-          ): (
-            <p>Import at least one recipient to preview the email.
-
-            </p>
-          )}
-        </section>
+        <EmailPreview
+          recipients={recipients}
+          recipient={previewRecipient}
+          subject={renderedSubject}
+          body={renderedBody}
+          onRecipientChange={setPreviewRecipientId}
+        />
         <section>
           <h2>Campaign Drafts</h2>
           {emailDrafts.length === 0 ? (

@@ -1,0 +1,26 @@
+.tableScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tableScroll table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+}
+
+.tableScroll th,
+.tableScroll td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #8884;
+}
+
+.tableScroll input {
+  width: 100%;
+  min-width: 120px;
+}
+
+.tableScroll td:first-child input + input {
+  margin-top: 8px;
+}

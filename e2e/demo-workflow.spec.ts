@@ -6,8 +6,6 @@ test.describe("Outreach Assistant public demo", () => {
     page,
   }) => {
     await page.goto("/demo");
-    // DIAGNOSTIC ONLY: checking for a hydration timing issue.
-    await page.waitForTimeout(2000);
 
     await expect(
       page.getByRole("heading", {
@@ -41,8 +39,6 @@ test.describe("Outreach Assistant public demo", () => {
     page,
   }) => {
     await page.goto("/demo");
-    // DIAGNOSTIC ONLY: checking for a hydration timing issue.
-    await page.waitForTimeout(2000);
 
     const organization = page.getByRole("textbox", {
       name: "Organization for demo-001",
@@ -74,4 +70,49 @@ test.describe("Outreach Assistant public demo", () => {
       "Acme Anvil Company"
     );
   });
+
+    test("editing an invalid email updates validation feedback", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const email = page.getByRole("textbox", {
+        name: "Email for demo-001",
+    });
+
+    const row = page.getByRole("row").filter({ has: email });
+
+    // Initially the recipient is valid.
+    await expect(row.getByText("Ready")).toBeVisible();
+
+    // Introduce an invalid email address.
+    await email.fill("not-an-email");
+
+    await expect(email).toHaveAttribute(
+        "aria-invalid",
+        "true"
+    );
+
+    await expect(row).toContainText(
+        "not a valid email address"
+    );
+
+    await expect(
+        page.getByText("Validation issues: 1")
+    ).toBeVisible();
+
+    // Restore the original email.
+    await email.fill("alex@example.com");
+
+    await expect(email).toHaveAttribute(
+        "aria-invalid",
+        "false"
+    );
+
+    await expect(row.getByText("Ready")).toBeVisible();
+
+    await expect(
+        page.getByText("Validation issues: 0")
+    ).toBeVisible();
+    });
 });

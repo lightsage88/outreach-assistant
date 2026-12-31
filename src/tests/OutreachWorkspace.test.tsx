@@ -4,10 +4,11 @@
 
 import {
   fireEvent,
-  render,
   screen,
   within,
 } from "@testing-library/react";
+
+import { renderWithTheme as render } from "./renderWithTheme";
 
 import OutreachWorkspace from "../components/OutreachWorkspace";
 

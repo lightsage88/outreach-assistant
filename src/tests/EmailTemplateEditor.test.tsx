@@ -4,9 +4,10 @@
 
 import {
   fireEvent,
-  render,
   screen,
 } from "@testing-library/react";
+
+import { renderWithTheme as render } from "./renderWithTheme";
 
 import EmailTemplateEditor from "../components/EmailTemplateEditor";
 

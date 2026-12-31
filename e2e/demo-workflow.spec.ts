@@ -169,4 +169,99 @@ test.describe("Outreach Assistant public demo", () => {
         "Acme Anvil Company"
     );
     });
-});
+
+    test("campaign stages are sibling sections", async ({ page }) => {
+        await page.goto("/demo");
+
+        const headings = [
+        "Parsed Recipients (2)",
+        "Email Template",
+        "Attachments",
+        "Email Preview",
+        "Campaign Drafts",
+        ];
+
+        for (const heading of headings) {
+        await expect(
+            page.locator("main > section > h2", {
+            hasText: heading,
+            })
+        ).toHaveCount(1);
+        }
+    });
+
+    test("selecting and removing a demo attachment", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const panel = page.getByRole("region", {
+        name: "Attachments",
+    });
+
+    const resumeInput = panel.getByLabel("Resume (PDF)");
+
+    const testFile = {
+        name: "audition-resume.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4\nTest document"),
+    };
+
+    await resumeInput.setInputFiles(testFile);
+
+    await expect(panel).toContainText(
+        "Selected: audition-resume.pdf"
+    );
+
+    await panel.getByRole("button", {
+        name: "Remove resume",
+    }).click();
+
+    await expect(panel).not.toContainText(
+        "audition-resume.pdf"
+    );
+
+    // Selecting the same file again must still work.
+    await resumeInput.setInputFiles(testFile);
+
+    await expect(panel).toContainText(
+        "Selected: audition-resume.pdf"
+    );
+
+    // Resetting the demo clears the attachment.
+    await page.getByRole("button", {
+        name: "Reset Demo",
+    }).click();
+
+    await expect(panel).not.toContainText(
+        "audition-resume.pdf"
+    );
+    });
+
+    test("rejecting an unsupported attachment", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const panel = page.getByRole("region", {
+        name: "Attachments",
+    });
+
+    await panel.getByLabel("Resume (PDF)").setInputFiles({
+        name: "notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("Not a PDF"),
+    });
+
+    await expect(
+        panel.getByRole("alert")
+    ).toHaveText("resume has an unsupported file format.");
+
+    await expect(
+        panel.getByRole("button", {
+        name: "Remove resume",
+        })
+    ).toHaveCount(0);
+    });
+
+ });

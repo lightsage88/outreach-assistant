@@ -10,7 +10,7 @@ const rules = {
     extensions: [".pdf"],
     mimeTypes: ["application/pdf"],
     maxBytes: 5 * MB,
-    label: "Résumé",
+    label: "resume",
   },
   headshot: {
     extensions: [".jpg", ".jpeg", ".png"],

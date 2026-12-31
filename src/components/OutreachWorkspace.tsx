@@ -22,6 +22,7 @@ import RecipientsTable, {
   type EditableRecipientField,
 } from "./RecipientsTable";
 import EmailTemplateEditor from "./EmailTemplateEditor";
+import AttachmentsPanel from "./AttachmentsPanel";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
@@ -703,94 +704,29 @@ const handleSaveSelectedDraft = async () => {
             issuesByRecipient={issuesByRecipient}
             disabled={isSavingGmailBatch}
             onChange={handleRecipientFieldChange}
-          />)}
+          />
+          )}
+          </section>
           <EmailTemplateEditor
             subject={subjectTemplate}
             body={bodyTemplate}
             disabled={isSavingGmailBatch}
             onSubjectChange={setSubjectTemplate}
             onBodyChange={setBodyTemplate}
-          />
-        <section>
-          <h2>Attachments</h2>
-          <p>
-            Select a résumé and headshot (5 MB maximum each).
-Selected files will be included when preparing Gmail-compatible drafts in the private workspace. In the public demo, files remain in your browser.          </p>
-
-          <label htmlFor="resume-file">
-            Résumé (PDF)
-          </label>
-          <input
-            id="resume-file"
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={isSavingGmailBatch}
-            onChange={event => {
-              handleAttachmentChange(
-                "resume",
-                event.currentTarget.files?.[0]
-              );
-              event.currentTarget.value = "";
-            }}
-          />
-
-          {attachments.resume && (
-            <p>
-              Selected: {attachments.resume.name}
-              <button
-                type="button"
-                disabled={isSavingGmailBatch}
-                onClick={() =>
-                  setAttachments(current => ({
-                    ...current,
-                    resume: null,
-                  }))
-                }
-              >
-                Remove résumé
-              </button>
-            </p>
-          )}
-
-          <label htmlFor="headshot-file">
-            Headshot (JPG or PNG)
-          </label>
-          <input
-            id="headshot-file"
-            type="file"
-            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-            disabled={isSavingGmailBatch}
-            onChange={event => {
-              handleAttachmentChange(
-                "headshot",
-                event.currentTarget.files?.[0]
-              );
-              event.currentTarget.value = "";
-            }}
-          />
-
-          {attachments.headshot && (
-            <p>
-              Selected: {attachments.headshot.name}
-              <button
-                type="button"
-                disabled={isSavingGmailBatch}
-                onClick={() =>
-                  setAttachments(current => ({
-                    ...current,
-                    headshot: null,
-                  }))
-                }
-              >
-                Remove headshot
-              </button>
-            </p>
-          )}
-
-          {attachmentError && (
-            <p role="alert">{attachmentError}</p>
-          )}
-        </section>
+          />    
+        <AttachmentsPanel
+          mode={mode}
+          attachments={attachments}
+          error={attachmentError}
+          disabled={isSavingGmailBatch}
+          onSelect={handleAttachmentChange}
+          onRemove={kind =>
+            setAttachments(current => ({
+              ...current,
+              [kind]: null,
+            }))
+          }
+        />
         <EmailPreview
           recipients={recipients}
           recipient={previewRecipient}
@@ -1035,7 +971,6 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             </p>
           )}
         </section>
-      </section>
     </main>
   );
 }

@@ -264,4 +264,42 @@ test.describe("Outreach Assistant public demo", () => {
     ).toHaveCount(0);
     });
 
+    test("recipient import preserves Tab insertion and keyboard exit", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const importPanel = page.getByRole("region", {
+        name: "Import Recipients",
+    });
+
+    const input = importPanel.getByRole("textbox", {
+        name: "Recipient spreadsheet data",
+    });
+
+    const parseButton = importPanel.getByRole("button", {
+        name: "Parse Recipients",
+    });
+
+    await input.fill("Alex");
+
+    // Tab inserts a literal tab instead of moving focus.
+    await input.press("Tab");
+
+    await expect(input).toHaveValue("Alex\t");
+    await expect(input).toBeFocused();
+
+    // Escape lets the user leave the textarea.
+    await input.press("Escape");
+
+    await expect(parseButton).toBeFocused();
+
+    // Shift+Tab still supports normal backwards navigation.
+    await parseButton.press("Shift+Tab");
+
+    await expect(input).toBeFocused();
+
+    // The tab-separated content has not changed.
+    await expect(input).toHaveValue("Alex\t");
+    });
  });

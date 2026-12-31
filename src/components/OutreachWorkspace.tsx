@@ -26,6 +26,7 @@ import AttachmentsPanel from "./AttachmentsPanel";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
+import { parse } from "path";
 
 type OutreachWorkspaceProps = {
     mode?: "demo" | "private";
@@ -38,6 +39,7 @@ type GmailDraftReceipt = {
 
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
   const [input, setInput] = useState("");
+  const parseButtonRef = useRef<HTMLButtonElement>(null);
   const [recipients, setRecipients] = useState<Recipient[]>(
     mode === "demo" ? demoCampaign.recipients : []
   );
@@ -623,8 +625,8 @@ const handleSaveSelectedDraft = async () => {
       <p>
         Paste recipient data from a spreadsheet to preview and validate imported contacts.
       </p>
-      <section>
-        <h2>Import Recipients</h2>
+      <section aria-labelledby="import-recipients-heading">
+      <h2 id="import-recipients-heading">Import Recipients</h2>
         {mode === "private" && (
         <>
             <p>
@@ -642,11 +644,23 @@ const handleSaveSelectedDraft = async () => {
           Clear Campaign
         </button>
         )}
+        <label htmlFor="recipients-input">
+          Recipient spreadsheet data
+        </label>
+
+        <p id="recipients-input-help">
+          Press Tab to insert a tab character.
+          Press Escape to move to Parse Recipients.
+          Shift+Tab moves to the previous control.
+        </p>
+
         <textarea
+          id="recipients-input"
+          aria-describedby="recipients-input-help"
           value={input}
           disabled={isSavingGmailBatch}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
+          onChange={event => setInput(event.target.value)}
+          onKeyDown={event => {
             if (event.key === "Tab" && !event.shiftKey) {
               event.preventDefault();
 
@@ -660,17 +674,19 @@ const handleSaveSelectedDraft = async () => {
               );
 
               setInput(textarea.value);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              parseButtonRef.current?.focus();
             }
           }}
           placeholder="Paste spreadsheet rows here..."
           rows={8}
-          // TODO: Make more bespoke styling useing styled-components later!
-          style={{width: "100%" }}
+          style={{ width: "100%" }}
         />
-        <button type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
+
+        <button ref={parseButtonRef} type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
           Parse Recipients
         </button>
-
       </section>
       {error && (
         <p role="alert">{error}</p>

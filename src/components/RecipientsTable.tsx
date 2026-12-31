@@ -3,6 +3,7 @@ import { useId } from "react";
 
 import type { Recipient } from "@/app/types/recipient";
 import type { RecipientValidationIssue } from "@/lib/validateRecipients";
+import TextInput from "./ui/TextInput";
 
 import styles from "./RecipientsTable.module.css";
 
@@ -50,7 +51,7 @@ function EditableField({
   invalid,
 }: EditableFieldProps) {
   return (
-    <input
+    <TextInput
       type={type}
       aria-label={`${label} for ${recipient.id}`}
       aria-invalid={invalid}

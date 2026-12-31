@@ -1,0 +1,23 @@
+
+.input {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  line-height: 1.5;
+
+  color: var(--foreground);
+  background: var(--background);
+
+  border: 1px solid #8886;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.input:focus {
+  border-color: #818cf8;
+}
+
+.input:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}

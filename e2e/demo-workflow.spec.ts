@@ -346,4 +346,48 @@ test.describe("Outreach Assistant public demo", () => {
         })
     ).toContainText("Greetings, Alex!");
     });
+
+
+test("message textarea preserves multiline editing", async ({
+  page,
+}) => {
+  await page.goto("/demo");
+
+  const message = page.getByRole("textbox", {
+    name: "Message",
+  });
+
+  const preview = page.getByRole("region", {
+    name: "Rendered email preview",
+  });
+
+  const template =
+    "Hello {{firstName}},\n\n" +
+    "Thank you for your consideration.";
+
+  await expect(message).toBeEnabled();
+  await message.fill(template);
+
+  // The editor must preserve the actual newlines.
+  await expect(message).toHaveValue(template);
+
+  // Both paragraphs appear in the rendered email.
+  await expect(preview).toContainText("Hello Alex,");
+
+  await expect(preview).toContainText(
+    "Thank you for your consideration."
+  );
+
+  // Verify normal keyboard behavior.
+  await message.focus();
+
+  await message.press("Shift+Tab");
+
+  await expect(
+    page.getByRole("textbox", {
+      name: "Subject",
+    })
+  ).toBeFocused();
+});
+
  });

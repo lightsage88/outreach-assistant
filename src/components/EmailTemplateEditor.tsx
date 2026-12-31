@@ -1,4 +1,6 @@
 import FormField from "./ui/FormField";
+import TextInput from "./ui/TextInput";
+import TextArea from "./ui/TextArea";
 
 type EmailTemplateEditorProps = {
   subject: string;
@@ -33,7 +35,7 @@ export default function EmailTemplateEditor({
     description="Use recipient variables to personalize the subject line."
     >
     {controlProps => (
-        <input
+        <TextInput
         {...controlProps}
         type="text"
         value={subject}
@@ -51,7 +53,7 @@ export default function EmailTemplateEditor({
         description="Use recipient variables to personalize this message."
         >
         {controlProps => (
-            <textarea
+            <TextArea
             {...controlProps}
             value={body}
             disabled={disabled}
@@ -59,7 +61,6 @@ export default function EmailTemplateEditor({
                 onBodyChange(event.target.value)
             }
             rows={10}
-            style={{ width: "100%" }}
             />
         )}
       </FormField>

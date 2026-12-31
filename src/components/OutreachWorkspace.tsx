@@ -38,6 +38,7 @@ type GmailDraftReceipt = {
 };
 
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
+  const [isHydrated, setIsHydrated] = useState(false);
   const [input, setInput] = useState("");
   const parseButtonRef = useRef<HTMLButtonElement>(null);
   const [recipients, setRecipients] = useState<Recipient[]>(
@@ -93,6 +94,10 @@ const [isStoppingGmailBatch, setIsStoppingGmailBatch] = useState(false);
 const [gmailBatchResults, setGmailBatchResults] = useState<GmailBatchResult[]>([]);
 const [gmailBatchError, setGmailBatchError] = useState("");
 const gmailBatchStopRequested = useRef(false);
+
+useEffect(() => {
+  setIsHydrated(true);
+}, []);
 
 
 const [draftReceipts, setDraftReceipts, {
@@ -726,7 +731,7 @@ const handleSaveSelectedDraft = async () => {
           <EmailTemplateEditor
             subject={subjectTemplate}
             body={bodyTemplate}
-            disabled={isSavingGmailBatch}
+            disabled={!isHydrated || isSavingGmailBatch}
             onSubjectChange={setSubjectTemplate}
             onBodyChange={setBodyTemplate}
           />    

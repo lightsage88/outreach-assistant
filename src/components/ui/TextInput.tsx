@@ -3,22 +3,13 @@ import {
   type ComponentPropsWithoutRef,
 } from "react";
 
-import styles from "./TextInput.module.css";
+import { StyledInput } from "./TextInput.styled";
 
 type TextInputProps = ComponentPropsWithoutRef<"input">;
 
 const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
-  function TextInput({ className, ...props }, ref) {
-    return (
-      <input
-        {...props}
-        ref={ref}
-        className={[
-          styles.input,
-          className,
-        ].filter(Boolean).join(" ")}
-      />
-    );
+  function TextInput(props, ref) {
+    return <StyledInput {...props} ref={ref} />;
   }
 );
 

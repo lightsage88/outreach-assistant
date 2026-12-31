@@ -390,4 +390,89 @@ test("message textarea preserves multiline editing", async ({
   ).toBeFocused();
 });
 
+
+
+test("subject field supports keyboard focus and editing", async ({
+  page,
+}) => {
+  await page.goto("/demo");
+
+  const subject = page.getByRole("textbox", {
+    name: "Subject",
+  });
+
+  const message = page.getByRole("textbox", {
+    name: "Message",
+  });
+
+  // Wait for React hydration to complete.
+  await expect(subject).toBeEnabled();
+  await expect(message).toBeEnabled();
+
+  // Establish the starting focus explicitly.
+  await message.focus();
+  await expect(message).toBeFocused();
+
+  // Shift+Tab from Message moves focus to Subject.
+  await message.press("Shift+Tab");
+
+  await expect(subject).toBeFocused();
+
+  // Keyboard focus should be visibly indicated.
+  await expect(subject).toHaveCSS(
+    "outline-style",
+    "solid"
+  );
+
+  // Editing remains functional.
+  await subject.fill("Hello {{firstName}}");
+
+  await expect(subject).toHaveValue(
+    "Hello {{firstName}}"
+  );
+});
+
+test("recipient fields support keyboard navigation and personalization", async ({
+  page,
+}) => {
+  await page.goto("/demo");
+
+  const firstName = page.getByRole("textbox", {
+    name: "First name for demo-001",
+  });
+
+  const lastName = page.getByRole("textbox", {
+    name: "Last name for demo-001",
+  });
+
+  const message = page.getByRole("textbox", {
+    name: "Message",
+  });
+
+  const preview = page.getByRole("region", {
+    name: "Rendered email preview",
+  });
+
+  // Create a template that uses the recipient's name.
+  await message.fill("Hello {{firstName}}!");
+
+  // Recipient fields retain normal Tab navigation.
+  await firstName.focus();
+  await firstName.press("Tab");
+
+  await expect(lastName).toBeFocused();
+
+  // Editing recipient data updates the preview.
+  await firstName.fill("Avery");
+
+  await expect(preview).toContainText("Hello Avery!");
+
+  // Reset restores the original recipient.
+  await page.getByRole("button", {
+    name: "Reset Demo",
+  }).click();
+
+  await expect(firstName).toHaveValue("Alex");
+});
+
  });

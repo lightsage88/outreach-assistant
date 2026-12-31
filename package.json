@@ -25,6 +25,7 @@
     "papaparse": "^5.7.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "styled-components": "^6.7.0",
     "use-local-storage-state": "^20.0.0",
     "xss": "^1.0.17",
     "zod": "^4.6.7"

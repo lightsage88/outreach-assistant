@@ -1,3 +1,5 @@
+import FormField from "./ui/FormField";
+
 type EmailTemplateEditorProps = {
   subject: string;
   body: string;
@@ -25,39 +27,42 @@ export default function EmailTemplateEditor({
     <section>
       <h2>Email Template</h2>
 
-      <div>
-        <label htmlFor="subject-template">
-          Subject
-        </label>
-
+    <FormField
+    id="subject-template"
+    label="Subject"
+    description="Use recipient variables to personalize the subject line."
+    >
+    {controlProps => (
         <input
-          id="subject-template"
-          type="text"
-          value={subject}
-          disabled={disabled}
-          onChange={event =>
+        {...controlProps}
+        type="text"
+        value={subject}
+        disabled={disabled}
+        onChange={event =>
             onSubjectChange(event.target.value)
-          }
+        }
         />
-      </div>
+    )}
+    </FormField>
 
-      <div>
-        <label htmlFor="body-template">
-          Message
-        </label>
-
-        <textarea
-          id="body-template"
-          value={body}
-          disabled={disabled}
-          onChange={event =>
-            onBodyChange(event.target.value)
-          }
-          rows={10}
-          style={{ width: "100%" }}
-        />
-      </div>
-
+      <FormField
+        id="body-template"
+        label="Message"
+        description="Use recipient variables to personalize this message."
+        >
+        {controlProps => (
+            <textarea
+            {...controlProps}
+            value={body}
+            disabled={disabled}
+            onChange={event =>
+                onBodyChange(event.target.value)
+            }
+            rows={10}
+            style={{ width: "100%" }}
+            />
+        )}
+      </FormField>
       <p>
         Available Variables:{" "}
         {availableVariables.map(variable => (

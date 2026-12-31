@@ -22,17 +22,38 @@ describe("EmailTemplateEditor", () => {
     jest.clearAllMocks();
   });
 
-  it("displays the supplied templates", () => {
+  
+    it("displays accessible template fields", () => {
     render(<EmailTemplateEditor {...defaultProps} />);
 
-    expect(
-      screen.getByRole("textbox", { name: "Subject" })
-    ).toHaveValue("General Inquiry");
+    const subject = screen.getByRole("textbox", {
+        name: "Subject",
+    });
+
+    const message = screen.getByRole("textbox", {
+        name: "Message",
+    });
+
+    expect(subject).toHaveValue("General Inquiry");
+    expect(message).toHaveValue("Hello {{firstName}}");
+
+    expect(subject).toHaveAttribute(
+        "aria-describedby",
+        "subject-template-description"
+    );
+
+    expect(message).toHaveAttribute(
+        "aria-describedby",
+        "body-template-description"
+    );
 
     expect(
-      screen.getByRole("textbox", { name: "Message" })
-    ).toHaveValue("Hello {{firstName}}");
-  });
+        screen.getByText(
+        "Use recipient variables to personalize the subject line."
+        )
+    ).toBeInTheDocument();
+    });
+
 
   it("reports subject edits to its parent", () => {
     render(<EmailTemplateEditor {...defaultProps} />);

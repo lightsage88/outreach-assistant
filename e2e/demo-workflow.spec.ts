@@ -302,4 +302,48 @@ test.describe("Outreach Assistant public demo", () => {
     // The tab-separated content has not changed.
     await expect(input).toHaveValue("Alex\t");
     });
+
+    test("template fields expose accessible guidance", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const subject = page.getByRole("textbox", {
+        name: "Subject",
+    });
+
+    const message = page.getByRole("textbox", {
+        name: "Message",
+    });
+
+    // Both fields have accessible descriptions.
+    await expect(subject).toHaveAttribute(
+        "aria-describedby",
+        "subject-template-description"
+    );
+
+    await expect(message).toHaveAttribute(
+        "aria-describedby",
+        "body-template-description"
+    );
+
+    // The descriptions actually exist in the DOM.
+    await expect(
+        page.locator("#subject-template-description")
+    ).toContainText("personalize the subject line");
+
+    await expect(
+        page.locator("#body-template-description")
+    ).toContainText("personalize this message");
+
+    // Editing must still update the rendered preview.
+    await subject.fill("Hello {{firstName}}");
+    await message.fill("Greetings, {{firstName}}!");
+
+    await expect(
+        page.getByRole("region", {
+        name: "Rendered email preview",
+        })
+    ).toContainText("Greetings, Alex!");
+    });
  });

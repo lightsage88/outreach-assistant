@@ -115,4 +115,58 @@ test.describe("Outreach Assistant public demo", () => {
         page.getByText("Validation issues: 0")
     ).toBeVisible();
     });
+
+    test("editing a template updates personalized previews", async ({
+    page,
+    }) => {
+    await page.goto("/demo");
+
+    const subject = page.getByRole("textbox", {
+        name: "Subject",
+    });
+
+    const message = page.getByRole("textbox", {
+        name: "Message",
+    });
+
+    const preview = page.getByRole("region", {
+        name: "Rendered email preview",
+    });
+
+    await subject.fill("Hello {{firstName}}");
+
+    await message.fill(
+        "Dear {{firstName}}, welcome to {{organization}}."
+    );
+
+    // The first recipient sees their own personalized text.
+    await expect(preview).toContainText(
+        "Dear Alex, welcome to Acme Anvil Company."
+    );
+
+    // Switching recipients renders the SAME template
+    // with different recipient values.
+    await page.getByRole("combobox", {
+        name: "Preview Recipient",
+    }).selectOption("demo-002");
+
+    await expect(preview).toContainText(
+        "Dear Jordan, welcome to Sample Parking Lots."
+    );
+
+    // Reset restores the original demo template.
+    await page.getByRole("button", {
+        name: "Reset Demo",
+    }).click();
+
+    await expect(subject).toHaveValue("General Inquiry");
+
+    await expect(message).toContainText(
+        "I'm reaching out to introduce myself"
+    );
+
+    await expect(preview).toContainText(
+        "Acme Anvil Company"
+    );
+    });
 });

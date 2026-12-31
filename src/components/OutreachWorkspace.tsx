@@ -21,6 +21,7 @@ import EmailPreview from "./EmailPreview";
 import RecipientsTable, {
   type EditableRecipientField,
 } from "./RecipientsTable";
+import EmailTemplateEditor from "./EmailTemplateEditor";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
@@ -703,46 +704,13 @@ const handleSaveSelectedDraft = async () => {
             disabled={isSavingGmailBatch}
             onChange={handleRecipientFieldChange}
           />)}
-          <section>
-          <h2>Email Template</h2>
-          <div>
-            <label htmlFor="subject-template">Subject</label>
-            <input
-              id="subject-template"
-              type="text"
-              value={subjectTemplate}
-              disabled={isSavingGmailBatch}
-              onChange={event => setSubjectTemplate(event.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="body-template">
-              Message
-            </label>
-            <textarea 
-              id="body-template"
-              value={bodyTemplate}
-              disabled={isSavingGmailBatch}
-              onChange={event => setBodyTemplate(event.target.value)}
-              rows={10}
-              // TODO: Update this with styled-components later!
-              style={{width: "100%"}}
-            />
-          </div>
-          <p>
-            Available Variables:
-            {" "}
-            <code>{"{{greeting}}"}</code>
-            {" "}
-            <code>{"{{firstName}}"}</code>
-            {" "}
-            <code>{"{{lastName}}"}</code>
-            {" "}
-            <code>{"{{organization}}"}</code>
-            {" "}
-            <code>{"{{email}}"}</code>
-          </p>
-        </section>
+          <EmailTemplateEditor
+            subject={subjectTemplate}
+            body={bodyTemplate}
+            disabled={isSavingGmailBatch}
+            onSubjectChange={setSubjectTemplate}
+            onBodyChange={setBodyTemplate}
+          />
         <section>
           <h2>Attachments</h2>
           <p>

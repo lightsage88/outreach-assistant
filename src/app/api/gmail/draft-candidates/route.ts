@@ -1,5 +1,9 @@
 
 import { google } from "googleapis";
+import {
+  compareGmailDraftAttachments,
+  type AttachmentComparison,
+} from "@/lib/server/compareGmailDraftAttachments";
 import { compareGmailDraftBody } from
   "@/lib/server/compareGmailDraftBody";
 import {
@@ -22,17 +26,38 @@ import {
   GmailNotConnectedError,
 } from "@/lib/server/createGmailDraft";
 
+import {
+  compareGmailDraftRecipient,
+} from "@/lib/server/compareGmailDraftRecipient";
+
+import {
+  evaluateDraftCandidate,
+  type CandidateEvidence,
+} from "@/lib/server/evaluateDraftCandidate";
+
+
 export async function GET(request: Request) {
   if (process.env.NODE_ENV !== "development") {
     return new Response("Not found", { status: 404 });
   }
 
-  const fingerprint = new URL(request.url)
-    .searchParams.get("fingerprint");
+  const searchParams = new URL(request.url).searchParams;
+  const fingerprint = searchParams.get("fingerprint");
+  const pageToken = searchParams.get("pageToken");
 
   if (!fingerprint || !/^[a-f0-9]{64}$/.test(fingerprint)) {
     return Response.json(
       { error: "A valid fingerprint is required." },
+      { status: 400 }
+    );
+  }
+
+  if (
+  pageToken !== null &&
+  (!pageToken.trim() || pageToken.length > 2048)
+  ) {
+    return Response.json(
+      { error: "Invalid page token." },
       { status: 400 }
     );
   }
@@ -90,17 +115,19 @@ export async function GET(request: Request) {
     const response = await gmail.users.drafts.list({
       userId: "me",
       q: `to:${recipient}`,
-      maxResults: 50,
+      maxResults: 10,
+      ...(pageToken ? { pageToken } : {}),
     });
 
     // Step 5: Retrieve headers for a small number of candidates.
     const listedDrafts = response.data.drafts ?? [];
 
     const candidates = [];
-
-    for (const draft of listedDrafts.slice(0, 10)) {
+        
+    for (const draft of listedDrafts) {
       if (!draft.id) continue;
 
+      // 1. Retrieve inexpensive message headers.
       const details = await gmail.users.drafts.get({
         userId: "me",
         id: draft.id,
@@ -110,56 +137,98 @@ export async function GET(request: Request) {
       const headers =
         details.data.message?.payload?.headers ?? [];
 
-      const subject =
+      const getHeader = (name: string) =>
         headers.find(
-          header =>
-            header.name?.toLowerCase() === "subject"
-        )?.value ?? "";
+          header => header.name?.toLowerCase() === name
+        )?.value;
 
-            
-      const subjectMatches =
-        subject.trim() ===
-        operation.snapshot.subject.trim();
+      const toHeader = getHeader("to");
+      const subject = getHeader("subject");
 
-      let bodyComparison:
-        | "match"
-        | "different"
-        | "unavailable"
-        | "not-checked" = "not-checked";
+      // 2. Compare the recipient and subject.
+      const recipientComparison =
+        compareGmailDraftRecipient(
+          toHeader,
+          operation.snapshot.to
+        );
 
-      if (subjectMatches) {
-        // Only download the full message when
-        // its subject passes the cheaper comparison.
+      const subjectComparison: CandidateEvidence["subject"] =
+        subject === undefined
+          ? "unavailable"
+          : subject.trim() === operation.snapshot.subject.trim()
+            ? "match"
+            : "different";
+
+      // 3. Begin with unchecked body/attachments.
+      const evidence: CandidateEvidence = {
+        recipient: recipientComparison,
+        subject: subjectComparison,
+        body: "not-checked",
+        attachments: "not-checked",
+      };
+
+      // Only fetch the full message for promising candidates.
+      if (
+        recipientComparison === "match" &&
+        subjectComparison === "match"
+      ) {
         const fullDraft = await gmail.users.drafts.get({
           userId: "me",
           id: draft.id,
           format: "full",
         });
 
-        bodyComparison = compareGmailDraftBody(
-          fullDraft.data.message?.payload,
+        const message = fullDraft.data.message;
+
+        evidence.body = compareGmailDraftBody(
+          message?.payload,
           operation.snapshot.bodyMarkdown
         );
+
+        // Only download attachments if the body matches.
+        if (evidence.body === "match") {
+          evidence.attachments =
+            await compareGmailDraftAttachments(
+              message?.payload,
+              operation.snapshot.attachments,
+              async attachmentId => {
+                if (!message?.id) return null;
+
+                const response =
+                  await gmail.users.messages.attachments.get({
+                    userId: "me",
+                    messageId: message.id,
+                    id: attachmentId,
+                  });
+
+                return response.data.data ?? null;
+              }
+            );
+        }
       }
+
+      // 4. Evaluate all four pieces of evidence.
+      const verdict = evaluateDraftCandidate(evidence);
 
       candidates.push({
         draftId: draft.id,
         messageId: details.data.message?.id,
-        subject,
-        subjectMatches,
-        bodyComparison,
+        subjectLine: subject ?? null,
+        subjectMatches: subjectComparison === "match",
+        ...evidence,
+        verdict,
       });
     }
+
 
     return Response.json(
       {
         fingerprint,
         recipient,
-        comparisonLevel: "subject-and-body",
+        comparisonLevel: "complete-candidate-evaluation",
         candidates,
-        hasMore:
-          Boolean(response.data.nextPageToken) ||
-          listedDrafts.length > 10,
+        nextPageToken: response.data.nextPageToken ?? null,
+        hasMore: Boolean(response.data.nextPageToken),
       },
       {
         headers: {

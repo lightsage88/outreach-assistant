@@ -8,31 +8,29 @@ import { renderTemplate } from "@/lib/renderTemplate";
 import { buildEmailDrafts } from "@/lib/buildEmailDrafts";
 import { buildEmailDraftCsv } from "@/lib/buildEmailDraftCsv";
 import { demoCampaign } from "@/lib/demoCampaign";
-import { renderEmailHtml } from "@/lib/renderHtmlEmail";
 import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachment";
 import useLocalStorageState from "use-local-storage-state";
 import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
+import UncertainDraftsPanel from "./UncertainDraftsPanel";
 import {
   MAX_BATCH_DRAFTS,
   runGmailDraftBatch,
   type GmailBatchResult,
 } from "@/lib/gmailBatchDrafts";
+import EmailPreview from "./EmailPreview";
+import RecipientsTable, {
+  type EditableRecipientField,
+} from "./RecipientsTable";
+import EmailTemplateEditor from "./EmailTemplateEditor";
+import AttachmentsPanel from "./AttachmentsPanel";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
+import { parse } from "path";
 
 type OutreachWorkspaceProps = {
     mode?: "demo" | "private";
 };
-
-// a TS Union Type - variables of type EditableRecipientField
-// can contain any one of those four strings, but nothing else
-type EditableRecipientField = 
-| "email"
-| "firstName"
-| "lastName"
-| "organization"
-| "greeting";
 
 type GmailDraftReceipt = {
   id: string;
@@ -40,7 +38,9 @@ type GmailDraftReceipt = {
 };
 
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
+  const [isHydrated, setIsHydrated] = useState(false);
   const [input, setInput] = useState("");
+  const parseButtonRef = useRef<HTMLButtonElement>(null);
   const [recipients, setRecipients] = useState<Recipient[]>(
     mode === "demo" ? demoCampaign.recipients : []
   );
@@ -94,6 +94,10 @@ const [isStoppingGmailBatch, setIsStoppingGmailBatch] = useState(false);
 const [gmailBatchResults, setGmailBatchResults] = useState<GmailBatchResult[]>([]);
 const [gmailBatchError, setGmailBatchError] = useState("");
 const gmailBatchStopRequested = useRef(false);
+
+useEffect(() => {
+  setIsHydrated(true);
+}, []);
 
 
 const [draftReceipts, setDraftReceipts, {
@@ -626,8 +630,8 @@ const handleSaveSelectedDraft = async () => {
       <p>
         Paste recipient data from a spreadsheet to preview and validate imported contacts.
       </p>
-      <section>
-        <h2>Import Recipients</h2>
+      <section aria-labelledby="import-recipients-heading">
+      <h2 id="import-recipients-heading">Import Recipients</h2>
         {mode === "private" && (
         <>
             <p>
@@ -645,11 +649,23 @@ const handleSaveSelectedDraft = async () => {
           Clear Campaign
         </button>
         )}
+        <label htmlFor="recipients-input">
+          Recipient spreadsheet data
+        </label>
+
+        <p id="recipients-input-help">
+          Press Tab to insert a tab character.
+          Press Escape to move to Parse Recipients.
+          Shift+Tab moves to the previous control.
+        </p>
+
         <textarea
+          id="recipients-input"
+          aria-describedby="recipients-input-help"
           value={input}
           disabled={isSavingGmailBatch}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
+          onChange={event => setInput(event.target.value)}
+          onKeyDown={event => {
             if (event.key === "Tab" && !event.shiftKey) {
               event.preventDefault();
 
@@ -663,17 +679,19 @@ const handleSaveSelectedDraft = async () => {
               );
 
               setInput(textarea.value);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              parseButtonRef.current?.focus();
             }
           }}
           placeholder="Paste spreadsheet rows here..."
           rows={8}
-          // TODO: Make more bespoke styling useing styled-components later!
-          style={{width: "100%" }}
+          style={{ width: "100%" }}
         />
-        <button type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
+
+        <button ref={parseButtonRef} type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
           Parse Recipients
         </button>
-
       </section>
       {error && (
         <p role="alert">{error}</p>
@@ -702,264 +720,41 @@ const handleSaveSelectedDraft = async () => {
         {recipients.length === 0 ? (
           <p>No recipients parsed yet.</p>
         ) : (
-          <div className={styles.tableScroll}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Email</th>
-                <th scope="col">Organization</th>
-                <th scope="col">Greeting</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recipients.map(recipient => {
-              const issues = issuesByRecipient[recipient.id] ?? [];
-                return (
-                  <tr key={recipient.id}>
-                    <td>
-                      <input
-                        type="text"
-                        aria-label={`First name for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        placeholder="First name"
-                        value={recipient.firstName ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "firstName", event.target.value)}
-                    />
-                    <input
-                      type="text"
-                      aria-label={`Last name for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                      placeholder="Last name"
-                      value={recipient.lastName ?? ''}
-                      onChange={event => handleRecipientFieldChange(recipient.id, "lastName", event.target.value)}
-                      
-                    />
-                    </td>
-                    <td>
-                      <input 
-                        type="email"
-                        value={recipient.email}
-                        aria-label={`Email for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        onChange={(event => handleRecipientFieldChange(recipient.id, "email", event.target.value))}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="text"
-                        aria-label={`Organization for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        value={recipient.organization ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "organization", event.target.value)}
-                        />
-                    </td>
-                    <td>
-                      <input 
-                        type="text"
-                        aria-label={`Greeting for ${recipient.id}`}
-                        disabled={isSavingGmailBatch}
-                        placeholder="Dear..."
-                        value={recipient.greeting ?? ''}
-                        onChange={event => handleRecipientFieldChange(recipient.id, "greeting", event.target.value)}
-                      />
-                    </td>
-                    <td>
-                      {issues.length === 0 ?(<span>Ready</span>) : (
-                        <ul>
-                     {issues.map(issue => (
-                      <li key={`${issue.recipientId}-${issue.type}`}>
-                        {issue.message}
-                      </li>
-                     ))}
-                        </ul>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          </div>
-        )}
-        <section>
-          <h2>Email Template</h2>
-          <div>
-            <label htmlFor="subject-template">Subject</label>
-            <input
-              id="subject-template"
-              type="text"
-              value={subjectTemplate}
-              disabled={isSavingGmailBatch}
-              onChange={event => setSubjectTemplate(event.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="body-template">
-              Message
-            </label>
-            <textarea 
-              id="body-template"
-              value={bodyTemplate}
-              disabled={isSavingGmailBatch}
-              onChange={event => setBodyTemplate(event.target.value)}
-              rows={10}
-              // TODO: Update this with styled-components later!
-              style={{width: "100%"}}
-            />
-          </div>
-          <p>
-            Available Variables:
-            {" "}
-            <code>{"{{greeting}}"}</code>
-            {" "}
-            <code>{"{{firstName}}"}</code>
-            {" "}
-            <code>{"{{lastName}}"}</code>
-            {" "}
-            <code>{"{{organization}}"}</code>
-            {" "}
-            <code>{"{{email}}"}</code>
-          </p>
-        </section>
-        <section>
-          <h2>Attachments</h2>
-          <p>
-            Select a résumé and headshot (5 MB maximum each).
-Selected files will be included when preparing Gmail-compatible drafts in the private workspace. In the public demo, files remain in your browser.          </p>
-
-          <label htmlFor="resume-file">
-            Résumé (PDF)
-          </label>
-          <input
-            id="resume-file"
-            type="file"
-            accept=".pdf,application/pdf"
+          <RecipientsTable
+            recipients={recipients}
+            issuesByRecipient={issuesByRecipient}
             disabled={isSavingGmailBatch}
-            onChange={event => {
-              handleAttachmentChange(
-                "resume",
-                event.currentTarget.files?.[0]
-              );
-              event.currentTarget.value = "";
-            }}
+            onChange={handleRecipientFieldChange}
           />
-
-          {attachments.resume && (
-            <p>
-              Selected: {attachments.resume.name}
-              <button
-                type="button"
-                disabled={isSavingGmailBatch}
-                onClick={() =>
-                  setAttachments(current => ({
-                    ...current,
-                    resume: null,
-                  }))
-                }
-              >
-                Remove résumé
-              </button>
-            </p>
           )}
-
-          <label htmlFor="headshot-file">
-            Headshot (JPG or PNG)
-          </label>
-          <input
-            id="headshot-file"
-            type="file"
-            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-            disabled={isSavingGmailBatch}
-            onChange={event => {
-              handleAttachmentChange(
-                "headshot",
-                event.currentTarget.files?.[0]
-              );
-              event.currentTarget.value = "";
-            }}
-          />
-
-          {attachments.headshot && (
-            <p>
-              Selected: {attachments.headshot.name}
-              <button
-                type="button"
-                disabled={isSavingGmailBatch}
-                onClick={() =>
-                  setAttachments(current => ({
-                    ...current,
-                    headshot: null,
-                  }))
-                }
-              >
-                Remove headshot
-              </button>
-            </p>
-          )}
-
-          {attachmentError && (
-            <p role="alert">{attachmentError}</p>
-          )}
-        </section>
-        <section>
-          <h2>Email Preview</h2>
-
-          {previewRecipient? (
-            <>
-            <div>
-              <label htmlFor="preview-recipient">
-                Preview Recipient
-              </label>
-              <select
-              id="preview-recipient"
-              value={previewRecipient.id}
-              onChange={event => setPreviewRecipientId(event.target.value)}
-              >
-                {recipients.map(recipient => {
-                  const fullName = [
-                    recipient.firstName,
-                    recipient.lastName
-                  ].filter(Boolean).join(" ");
-
-                  return (
-                    <option
-                      key={recipient.id}
-                      value={recipient.id}
-                    >
-                      {fullName || recipient.email || recipient.id}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-              <p>
-                Previewing email for{" "}
-                <strong>
-                  {previewRecipient.email}
-                </strong>
-              </p>
-
-              <h3>Subject</h3>
-              <p>{renderedSubject}</p>
-
-              <h3>Message</h3>
-              <div
-                className={styles.emailPreview}
-                role="region"
-                aria-label="Rendered email preview"
-                dangerouslySetInnerHTML={{
-                  __html: renderEmailHtml(renderedBody),
-                }}
-              />
-            </>
-          ): (
-            <p>Import at least one recipient to preview the email.
-
-            </p>
-          )}
-        </section>
+          </section>
+          <EmailTemplateEditor
+            subject={subjectTemplate}
+            body={bodyTemplate}
+            disabled={!isHydrated || isSavingGmailBatch}
+            onSubjectChange={setSubjectTemplate}
+            onBodyChange={setBodyTemplate}
+          />    
+        <AttachmentsPanel
+          mode={mode}
+          attachments={attachments}
+          error={attachmentError}
+          disabled={isSavingGmailBatch}
+          onSelect={handleAttachmentChange}
+          onRemove={kind =>
+            setAttachments(current => ({
+              ...current,
+              [kind]: null,
+            }))
+          }
+        />
+        <EmailPreview
+          recipients={recipients}
+          recipient={previewRecipient}
+          subject={renderedSubject}
+          body={renderedBody}
+          onRecipientChange={setPreviewRecipientId}
+        />
         <section>
           <h2>Campaign Drafts</h2>
           {emailDrafts.length === 0 ? (
@@ -1180,6 +975,10 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             </div>
           )}
 
+          {mode === "private" && gmailConnected && (
+            <UncertainDraftsPanel />
+          )}
+
           {preparedDraftCount !== null && (
             <p>
               Prepared {preparedDraftCount}{" "}
@@ -1193,7 +992,6 @@ Selected files will be included when preparing Gmail-compatible drafts in the pr
             </p>
           )}
         </section>
-      </section>
     </main>
   );
 }

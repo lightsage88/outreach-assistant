@@ -39,7 +39,7 @@ export function getDraftOperationsCollection() {
       const client = await getMongoClient();
 
       const collection = client
-        .db("outreach_assistant")
+        .db(process.env.MONGODB_DB_NAME || "outreach_assistant")
         .collection<GmailDraftOperation>(
           "gmailDraftOperations"
         );

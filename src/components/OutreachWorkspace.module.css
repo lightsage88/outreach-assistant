@@ -31,23 +31,6 @@
   width: 100%;
 }
 
-.tableScroll {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.tableScroll table {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
-}
-
-.tableScroll th,
-.tableScroll td {
-  padding: 12px;
-  text-align: left;
-  border-bottom: 1px solid #8884;
-}
 
 @media (max-width: 600px) {
   .workspace {
@@ -59,7 +42,6 @@
     padding: 16px;
   }
 }
-
 
 /* Form controls */
 
@@ -117,17 +99,6 @@
   cursor: not-allowed;
 }
 
-/* Recipient table controls */
-
-.tableScroll input {
-  width: 100%;
-  min-width: 120px;
-}
-
-.tableScroll td:first-child input + input {
-  margin-top: 8px;
-}
-
 /* Draft previews */
 
 .workspace article {
@@ -173,25 +144,6 @@
   }
 }
 
-/* Formatted email preview */
-.emailPreview {
-  margin-top: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.emailPreview p {
-  margin-bottom: 12px;
-}
-
-.emailPreview a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.emailPreview a:hover {
-  text-decoration-thickness: 2px;
-}
 /* Safe, sequential Gmail draft batch */
 
 .gmailBatchPanel {

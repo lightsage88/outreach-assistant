@@ -5,7 +5,7 @@ The public `/demo` does not connect to Gmail. This workflow is only available in
 ## What happens
 
 1. Import contacts, inspect/repair validation issues, and write the subject and message templates.
-2. Attach a résumé or headshot if needed. The same attachments apply to each draft.
+2. Attach a resume or headshot if needed. The same attachments apply to each draft.
 3. Confirm the displayed recipient count. **Only valid/ready drafts** participate, up to **25** per run.
 4. Click **Create N Gmail Drafts** and approve the browser confirmation. **No emails are sent**.
 5. The client calls the existing `/api/gmail/create-draft` endpoint **one recipient at a time**; the server reserves the draft fingerprint in MongoDB for that Gmail account, creates a Gmail *draft*, and returns a receipt.

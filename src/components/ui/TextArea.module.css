@@ -1,0 +1,25 @@
+.textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+
+  font: inherit;
+  line-height: 1.5;
+
+  color: var(--foreground);
+  background: var(--background);
+
+  border: 1px solid #8886;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.textarea:focus {
+  border-color: #818cf8;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}

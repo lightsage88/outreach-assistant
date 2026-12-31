@@ -4,7 +4,7 @@ import { validateAttachment } from "../lib/validateAttachment";
 const MB = 1024 * 1024;
 
 describe("validateAttachment", () => {
-  it("accepts a valid PDF résumé", () => {
+  it("accepts a valid PDF resume", () => {
     const file = {
       name: "Resume.pdf",
       type: "application/pdf",

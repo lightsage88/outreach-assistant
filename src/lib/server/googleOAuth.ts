@@ -2,7 +2,10 @@
 import { google } from "googleapis";
 
 export const GMAIL_SCOPES = [
+  // Create & manage gmail drafts
   "https://www.googleapis.com/auth/gmail.compose",
+  // read messages, draft contents, sent messages, & attachments
+  "https://www.googleapis.com/auth/gmail.readonly",
 ];
 
 export function createGoogleOAuthClient() {

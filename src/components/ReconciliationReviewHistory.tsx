@@ -42,6 +42,7 @@ export default function ReconciliationReviewHistory({
   useEffect(() => {
     const controller = new AbortController();
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset stale results for a new fingerprint.
     setReviews(null);
     setError("");
 

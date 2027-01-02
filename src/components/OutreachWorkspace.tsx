@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { saveCampaign, loadCampaign, clearCampaign } from "@/lib/schemas/campaignStorage";
 import { groupBy } from "lodash";
 import { parseRecipients } from "@/lib/parseRecipients";
@@ -28,7 +28,6 @@ import AttachmentsPanel from "./AttachmentsPanel";
 import styles from "./OutreachWorkspace.module.css";
 
 import type { Recipient } from "@/app/types/recipient";
-import { parse } from "path";
 
 type OutreachWorkspaceProps = {
     mode?: "demo" | "private";
@@ -39,8 +38,24 @@ type GmailDraftReceipt = {
   savedAt: string;
 };
 
+function subscribeToHydration() {
+  return () => {};
+}
+
+function getClientHydrationSnapshot() {
+  return true;
+}
+
+function getServerHydrationSnapshot() {
+  return false;
+}
+
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isHydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot
+  );  
   const [input, setInput] = useState("");
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] =
     useState(false);
@@ -98,11 +113,6 @@ const [gmailBatchResults, setGmailBatchResults] = useState<GmailBatchResult[]>([
 const [gmailBatchError, setGmailBatchError] = useState("");
 const gmailBatchStopRequested = useRef(false);
 
-useEffect(() => {
-  setIsHydrated(true);
-}, []);
-
-
 const [draftReceipts, setDraftReceipts, {
   isPersistent: receiptsPersistent,
 }] = useLocalStorageState<
@@ -153,7 +163,10 @@ useEffect(() => {
   return () => controller.abort();
 }, [mode]);
 
-
+  /* eslint-disable react-hooks/set-state-in-effect --
+    Existing localStorage restore/save lifecycle.
+    Preserve behavior until persistence is refactored.
+  */
   useEffect(() => {
     if (mode !== "private") return;
     
@@ -170,7 +183,8 @@ useEffect(() => {
     } finally {
       setCampaignLoaded(true);
     }
-  }, [mode])
+  }, [campaignLoaded, recipients, subjectTemplate, bodyTemplate, mode]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!campaignLoaded || mode === "demo") return;
@@ -183,6 +197,7 @@ useEffect(() => {
         bodyTemplate
       });
       //TODO: Calling setState synchronously can cause cascading renders that can hurt performance.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Preserve existing storage-error recovery behavior.
       setStorageError("");
     } catch {
       setStorageError("Unable to save campaign locally.");

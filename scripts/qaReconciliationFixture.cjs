@@ -1,4 +1,6 @@
-
+/* eslint-disable @typescript-eslint/no-require-imports --
+   This QA utility is intentionally executed by Node as CommonJS.
+*/
 const { MongoClient } = require("mongodb");
 const { createHash } = require("node:crypto");
 

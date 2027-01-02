@@ -1,9 +1,6 @@
 
 import { google } from "googleapis";
-import {
-  compareGmailDraftAttachments,
-  type AttachmentComparison,
-} from "@/lib/server/compareGmailDraftAttachments";
+import { compareGmailDraftAttachments } from "@/lib/server/compareGmailDraftAttachments";
 import { compareGmailDraftBody } from
   "@/lib/server/compareGmailDraftBody";
 import {

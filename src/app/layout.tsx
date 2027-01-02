@@ -20,10 +20,59 @@ export const metadata: Metadata = {
     "and campaign previews.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+const themeBootstrapScript = `
+(function () {
+  var mode = "dark";
+
+  try {
+    var saved = localStorage.getItem(
+      "outreach-assistant-theme"
+    );
+
+    if (
+      saved === "dark" ||
+      saved === "light" ||
+      saved === "system"
+    ) {
+      mode = saved;
+    }
+  } catch (error) {
+    // Fall back to dark when storage is unavailable.
+  }
+
+  var prefersDark = window.matchMedia(
+    "(prefers-color-scheme: dark)"
+  ).matches;
+
+  var resolved = mode === "system"
+    ? (prefersDark ? "dark" : "light")
+    : mode;
+
+  document.documentElement.dataset.theme = resolved;
+})();
+`;
+
+export default function RootLayout({ children }: LayoutProps<"/">) {  
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body><StyledComponentsRegistry>{children}</StyledComponentsRegistry></body>
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: themeBootstrapScript,
+          }}
+        />
+      </head>
+
+      <body>
+        <StyledComponentsRegistry>
+          {children}
+        </StyledComponentsRegistry>
+      </body>
     </html>
   );
 }

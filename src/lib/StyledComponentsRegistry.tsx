@@ -6,10 +6,10 @@ import { useServerInsertedHTML } from "next/navigation";
 import {
   ServerStyleSheet,
   StyleSheetManager,
-  ThemeProvider,
 } from "styled-components";
 
-import { theme } from "@/styles/theme";
+import ThemeContainer from "./ThemeContainer";
+import ThemeSelector from "@/components/ui/ThemeSelector";
 
 type Props = {
   children: ReactNode;
@@ -28,9 +28,10 @@ export default function StyledComponentsRegistry({
   });
 
   const themedChildren = (
-    <ThemeProvider theme={theme}>
+    <ThemeContainer>
+      <ThemeSelector/>
       {children}
-    </ThemeProvider>
+    </ThemeContainer>
   );
 
   if (typeof window !== "undefined") {

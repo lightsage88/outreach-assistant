@@ -922,8 +922,9 @@ const handleSaveSelectedDraft = async () => {
           )}
 {mode === "private" && (
   <div>
-    <button
+    <Button
       type="button"
+      variant="primary"
       onClick={handleSaveSelectedDraft}
       disabled={
         isSavingGmailDraft ||
@@ -935,11 +936,12 @@ const handleSaveSelectedDraft = async () => {
             draft.isReady
         )
       }
+      aria-busy={isSavingGmailDraft}
     >
       {isSavingGmailDraft
         ? "Saving to Gmail..."
         : "Save Previewed Draft to Gmail"}
-    </button>
+    </Button>
     {!receiptsPersistent && (
       <p role="alert">
         Gmail draft history cannot be saved in this browser.

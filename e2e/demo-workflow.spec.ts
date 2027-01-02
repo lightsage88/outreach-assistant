@@ -1134,4 +1134,110 @@ test("appearance selector changes and remembers the theme", async ({
 
       expect(renderErrors).toEqual([]);
     });
+
+    test("Save Previewed Draft protects validation and prevents duplicate submissions", async ({
+      page,
+    }) => {
+      let saveRequests = 0;
+      let releaseSave!: () => void;
+
+      const pendingSave = new Promise<void>(resolve => {
+        releaseSave = resolve;
+      });
+
+      // Simulate Gmail being connected.
+      await page.route("**/api/gmail/status", async route => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ connected: true }),
+        });
+      });
+
+      // Never contact the real Gmail API.
+      await page.route("**/api/gmail/create-draft", async route => {
+        saveRequests += 1;
+        await pendingSave;
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ id: "mock-draft-001" }),
+        });
+      });
+
+      await page.goto("/workspace");
+
+      const save = page.getByRole("button", {
+        name: "Save Previewed Draft to Gmail",
+        exact: true,
+      });
+
+      // No campaign means nothing can be saved.
+      await expect(save).toBeDisabled();
+
+      await page.getByRole("textbox", {
+        name: "Recipient spreadsheet data",
+      }).fill(
+        "email\tfirstName\torganization\tgreeting\n" +
+        "alex@example.com\tAlex\tAcme\tDear Alex,"
+      );
+
+      await page.getByRole("button", {
+        name: "Parse Recipients",
+      }).click();
+
+      await expect(save).toBeEnabled();
+
+      const email = page.getByRole("textbox", {
+        name: "Email for recipient-001",
+      });
+
+      // Invalid recipients cannot be saved.
+      await email.fill("not-an-email");
+      await expect(save).toBeDisabled();
+
+      await email.fill("alex@example.com");
+      await expect(save).toBeEnabled();
+
+      await page.mouse.move(0, 0);
+
+      await expect(save).toHaveCSS(
+        "background-color",
+        "rgb(79, 70, 229)"
+      );
+
+      // Accept the application's native confirmation.
+      page.once("dialog", dialog => dialog.accept());
+
+      await save.click();
+
+      const saving = page.getByRole("button", {
+        name: "Saving to Gmail...",
+      });
+
+      await expect(saving).toBeDisabled();
+      await expect(saving).toHaveAttribute(
+        "aria-busy",
+        "true"
+      );
+
+      await expect.poll(() => saveRequests).toBe(1);
+
+      // Complete the mocked request.
+      releaseSave();
+
+      await expect(save).toBeEnabled();
+      await expect(save).toHaveAttribute(
+        "aria-busy",
+        "false"
+      );
+
+      await expect(
+        page.getByText("Draft successfully saved to Gmail!")
+      ).toBeVisible();
+
+      // Exactly one create request was made.
+      expect(saveRequests).toBe(1);
+    });
 });

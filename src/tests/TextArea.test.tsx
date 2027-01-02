@@ -5,9 +5,9 @@
 import { createRef } from "react";
 import {
   fireEvent,
-  render,
   screen,
 } from "@testing-library/react";
+import { renderWithTheme as render } from "./renderWithTheme";
 
 import FormField from "../components/ui/FormField";
 import TextArea from "../components/ui/TextArea";

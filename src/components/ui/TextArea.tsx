@@ -3,7 +3,7 @@ import {
   type ComponentPropsWithoutRef,
 } from "react";
 
-import styles from "./TextArea.module.css";
+import { StyledTextArea } from "./TextArea.styled";
 
 type TextAreaProps =
   ComponentPropsWithoutRef<"textarea">;
@@ -11,17 +11,8 @@ type TextAreaProps =
 const TextArea = forwardRef<
   HTMLTextAreaElement,
   TextAreaProps
->(function TextArea({ className, ...props }, ref) {
-  return (
-    <textarea
-      {...props}
-      ref={ref}
-      className={[
-        styles.textarea,
-        className,
-      ].filter(Boolean).join(" ")}
-    />
-  );
+>(function TextArea(props, ref) {
+  return <StyledTextArea {...props} ref={ref} />;
 });
 
 export default TextArea;

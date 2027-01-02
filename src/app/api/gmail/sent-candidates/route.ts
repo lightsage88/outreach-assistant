@@ -106,10 +106,10 @@ export async function GET(request: Request) {
     for (const message of response.data.messages ?? []) {
       const messageId = message.id;
       if (!messageId) continue;
-      // Read only the headers needed for this first stage.
+      // Read only the headers needed for this first stage.  
       const details = await gmail.users.messages.get({
         userId: "me",
-        id: message.id,
+        id: messageId,
         format: "metadata",
         metadataHeaders: ["To", "Subject"],
       });

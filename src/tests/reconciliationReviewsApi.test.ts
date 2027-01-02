@@ -46,7 +46,7 @@ describe("GET reconciliation review history", () => {
   const previousEnv = process.env.NODE_ENV;
 
   beforeEach(() => {
-    process.env.NODE_ENV = "development";
+    Reflect.set(process.env, "NODE_ENV", "development");
     jest.clearAllMocks();
 
     (getConnectedGmailAccountKey as jest.Mock)
@@ -60,7 +60,11 @@ describe("GET reconciliation review history", () => {
   });
 
   afterAll(() => {
-    process.env.NODE_ENV = previousEnv;
+    if (previousEnv === undefined) {
+      Reflect.deleteProperty(process.env, "NODE_ENV");
+    } else {
+      Reflect.set(process.env, "NODE_ENV", previousEnv);
+    }
   });
 
   it("returns review history for the connected account", async () => {
@@ -146,8 +150,7 @@ describe("GET reconciliation review history", () => {
   });
 
   it("is unavailable outside development", async () => {
-    process.env.NODE_ENV = "production";
-
+    Reflect.set(process.env, "NODE_ENV", "production");
     const response = await GET(new Request(url));
 
     expect(response.status).toBe(404);

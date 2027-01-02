@@ -153,7 +153,7 @@ export async function GET(request: Request) {
         );
 
       const subjectComparison: CandidateEvidence["subject"] =
-        subject === undefined
+        typeof subject !== "string"
           ? "unavailable"
           : subject.trim() === operation.snapshot.subject.trim()
             ? "match"

@@ -43,11 +43,15 @@ describe("Gmail draft candidate pagination", () => {
   const previousEnv = process.env.NODE_ENV;
 
   beforeAll(() => {
-    process.env.NODE_ENV = "development";
+    Reflect.set(process.env, "NODE_ENV", "development");
   });
 
   afterAll(() => {
-    process.env.NODE_ENV = previousEnv;
+    if (previousEnv === undefined) {
+      Reflect.deleteProperty(process.env, "NODE_ENV");
+    } else {
+      Reflect.set(process.env, "NODE_ENV", previousEnv);
+    }
   });
 
   it("retrieves consecutive pages without skipping candidates", async () => {

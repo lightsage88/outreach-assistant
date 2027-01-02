@@ -280,7 +280,7 @@ test.describe("Outreach Assistant public demo", () => {
       const parseButton = importPanel.getByRole("button", {
           name: "Parse Recipients",
       });
-      
+
       await expect(parseButton).toHaveCSS(
         "background-color",
         "rgb(79, 70, 229)"
@@ -307,6 +307,48 @@ test.describe("Outreach Assistant public demo", () => {
       // The tab-separated content has not changed.
       await expect(input).toHaveValue("Alex\t");
       });
+
+
+      test("Export Ready Drafts downloads a CSV and respects validation", async ({
+        page,
+      }) => {
+        await page.goto("/demo");
+
+        const exportButton = page.getByRole("button", {
+          name: "Export Ready Drafts",
+        });
+
+        // The supporting action uses our secondary styling.
+        await expect(exportButton).toHaveCSS(
+          "background-color",
+          "rgb(38, 52, 73)"
+        );
+
+        await expect(exportButton).toBeEnabled();
+
+        // Clicking the button must still produce a real download.
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          exportButton.click(),
+        ]);
+
+        expect(download.suggestedFilename()).toBe(
+          "outreach-campaign.csv"
+        );
+
+        // Invalidate both demo recipients.
+        await page.getByRole("textbox", {
+          name: "Email for demo-001",
+        }).fill("invalid-email");
+
+        await page.getByRole("textbox", {
+          name: "Email for demo-002",
+        }).fill("also-invalid");
+
+        // There are now no ready drafts to export.
+        await expect(exportButton).toBeDisabled();
+      });
+
 
       test("template fields expose accessible guidance", async ({
       page,

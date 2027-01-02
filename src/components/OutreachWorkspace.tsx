@@ -858,13 +858,14 @@ const handleSaveSelectedDraft = async () => {
               ))}
             </>
           )}
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={handleDownloadReadyDrafts}
             disabled={readyDraftCount === 0}
           >
             Export Ready Drafts
-          </button>
+          </Button>
           {mode === "private" && (
             <div>
               <p role="status">

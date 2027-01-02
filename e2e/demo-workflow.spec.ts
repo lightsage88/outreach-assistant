@@ -658,4 +658,52 @@ test("appearance selector changes and remembers the theme", async ({
       "rgb(203, 213, 225)"
     );
   });
+
+  test("Gmail batch panel follows the selected theme", async ({
+    page,
+  }) => {
+    await page.goto("/workspace");
+
+    const appearance = page.getByRole("combobox", {
+      name: "Appearance",
+    });
+
+    const batchPanel = page
+      .getByRole("heading", {
+        name: "Save a batch of Gmail drafts",
+      })
+      .locator("..");
+
+    // The private workspace initially uses dark mode.
+    await expect(batchPanel).toHaveCSS(
+      "background-color",
+      "rgb(23, 37, 84)"
+    );
+
+    await expect(batchPanel).toHaveCSS(
+      "border-top-color",
+      "rgb(99, 102, 241)"
+    );
+
+    // Switching to Light updates the panel.
+    await appearance.selectOption("light");
+
+    await expect(batchPanel).toHaveCSS(
+      "background-color",
+      "rgb(238, 242, 255)"
+    );
+
+    await expect(batchPanel).toHaveCSS(
+      "border-top-color",
+      "rgb(165, 180, 252)"
+    );
+
+    // Switching back to Dark restores the original colors.
+    await appearance.selectOption("dark");
+
+    await expect(batchPanel).toHaveCSS(
+      "background-color",
+      "rgb(23, 37, 84)"
+    );
+  });
 });

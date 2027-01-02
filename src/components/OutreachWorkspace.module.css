@@ -151,9 +151,10 @@
 .gmailBatchPanel {
   margin-top: 24px;
   padding: 22px;
-  border: 1px solid #c7d2fe;
+
+  background: var(--info-surface);
+  border: 1px solid var(--info-border);
   border-radius: 14px;
-  background: color-mix(in srgb, #eef2ff 45%, var(--background));
 }
 
 .gmailBatchPanel h3 {
@@ -173,7 +174,7 @@
   list-style: none;
   padding: 0;
   margin: 14px 0 18px;
-  border-top: 1px solid #8884;
+  border-top: 1px solid var(--panel-border);
 }
 
 .gmailBatchResults li {
@@ -182,7 +183,7 @@
   align-items: baseline;
   gap: 6px 16px;
   padding: 12px 0;
-  border-bottom: 1px solid #8884;
+  border-bottom: 1px solid var(--panel-border);
   overflow-wrap: anywhere;
 }
 
@@ -203,7 +204,9 @@
 
 .gmailBatchResults a {
   display: inline-block;
+  color: var(--control-focus);
   font-weight: 650;
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 

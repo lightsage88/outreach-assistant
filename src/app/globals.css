@@ -6,6 +6,9 @@
   --surface: #182438;
   --panel-border: #334155;
 
+  --info-surface: #172554;
+  --info-border: #6366f1;
+
   --control-background: #111b2d;  
   --control-border: #475569;
   --control-focus: #a5b4fc;
@@ -18,6 +21,9 @@
   --foreground: #0f172a;
   --surface: #ffffff;
   --panel-border: #cbd5e1;
+
+  --info-surface: #eef2ff;
+  --info-border: #a5b4fc;
 
   --control-background: #ffffff;
   --control-border: #94a3b8;

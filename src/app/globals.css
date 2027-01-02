@@ -4,8 +4,9 @@
   --background: #0b1220;
   --foreground: #e2e8f0;
   --surface: #182438;
+  --panel-border: #334155;
 
-  --control-background: #111b2d;
+  --control-background: #111b2d;  
   --control-border: #475569;
   --control-focus: #a5b4fc;
 }
@@ -16,6 +17,7 @@
   --background: #f8fafc;
   --foreground: #0f172a;
   --surface: #ffffff;
+  --panel-border: #cbd5e1;
 
   --control-background: #ffffff;
   --control-border: #94a3b8;

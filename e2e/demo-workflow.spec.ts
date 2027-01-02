@@ -620,4 +620,42 @@ test("appearance selector changes and remembers the theme", async ({
       "rgb(24, 36, 56)"
     );
   });
+
+  test("workspace panels follow the selected theme", async ({
+    page,
+  }) => {
+    await page.goto("/demo");
+
+    const appearance = page.getByRole("combobox", {
+      name: "Appearance",
+    });
+
+    const importPanel = page.locator(
+      'section[aria-labelledby="import-recipients-heading"]'
+    );
+
+    // Dark theme.
+    await expect(importPanel).toHaveCSS(
+      "background-color",
+      "rgb(24, 36, 56)"
+    );
+
+    await expect(importPanel).toHaveCSS(
+      "border-top-color",
+      "rgb(51, 65, 85)"
+    );
+
+    // Light theme.
+    await appearance.selectOption("light");
+
+    await expect(importPanel).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)"
+    );
+
+    await expect(importPanel).toHaveCSS(
+      "border-top-color",
+      "rgb(203, 213, 225)"
+    );
+  });
 });

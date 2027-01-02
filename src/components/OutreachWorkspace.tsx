@@ -183,7 +183,7 @@ useEffect(() => {
     } finally {
       setCampaignLoaded(true);
     }
-  }, [campaignLoaded, recipients, subjectTemplate, bodyTemplate, mode]);
+  }, [mode]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -904,15 +904,22 @@ const handleSaveSelectedDraft = async () => {
             </div>
           )}
           {mode === "private" && (
-          <button
-            type="button"
-            onClick={handlePrepareGmailDrafts}
-            disabled={readyDraftCount === 0 || isPreparingGmailDrafts || isSavingGmailBatch}
-          >
-            {isPreparingGmailDrafts ? "Preparing Gmail Drafts..." : "Prepare Gmail Drafts"}
-          </button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handlePrepareGmailDrafts}
+              disabled={
+                readyDraftCount === 0 ||
+                isPreparingGmailDrafts ||
+                isSavingGmailBatch
+              }
+              aria-busy={isPreparingGmailDrafts}
+            >
+              {isPreparingGmailDrafts
+                ? "Preparing Gmail Drafts..."
+                : "Prepare Gmail Drafts"}
+            </Button>
           )}
-
 {mode === "private" && (
   <div>
     <button

@@ -955,4 +955,183 @@ test("appearance selector changes and remembers the theme", async ({
       // We deliberately do not click Connect Gmail.
       // That would begin the real OAuth redirect.
     });
+
+    test("Prepare Gmail Drafts preserves loading and disabled states", async ({
+      page,
+    }) => {
+      let preparationRequests = 0;
+      let releaseRequest!: () => void;
+
+      // Hold the mocked response so we can inspect
+      // the button while preparation is in progress.
+      const pendingResponse = new Promise<void>(resolve => {
+        releaseRequest = resolve;
+      });
+
+      await page.route("**/api/gmail/status", async route => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ connected: false }),
+        });
+      });
+
+      await page.route("**/api/gmail/prepare-drafts", async route => {
+        preparationRequests += 1;
+
+        await pendingResponse;
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ count: 1 }),
+        });
+      });
+
+      await page.goto("/workspace");
+
+      const prepare = page.getByRole("button", {
+        name: "Prepare Gmail Drafts",
+        exact: true,
+      });
+
+      // Initially there are no ready drafts.
+      await expect(prepare).toBeDisabled();
+
+      // Import one valid recipient.
+      await page.getByRole("textbox", {
+        name: "Recipient spreadsheet data",
+      }).fill(
+        "email\tfirstName\torganization\tgreeting\n" +
+        "alex@example.com\tAlex\tAcme\tDear Alex,"
+      );
+
+      await page.getByRole("button", {
+        name: "Parse Recipients",
+      }).click();
+
+      await expect(
+        page.getByText("Ready: 1", { exact: true })
+      ).toBeVisible();
+
+      await expect(prepare).toBeEnabled();
+
+      await page.mouse.move(0, 0);
+
+      await expect(prepare).toHaveCSS(
+        "background-color",
+        "rgb(79, 70, 229)"
+      );
+
+      // Begin preparation. The API response is held.
+      await prepare.click();
+
+      const busyButton = page.getByRole("button", {
+        name: "Preparing Gmail Drafts...",
+      });
+
+      await expect(busyButton).toBeDisabled();
+      await expect(busyButton).toHaveAttribute(
+        "aria-busy",
+        "true"
+      );
+
+      // Allow the mocked request to complete.
+      releaseRequest();
+
+      await expect(prepare).toBeEnabled();
+      await expect(prepare).toHaveAttribute(
+        "aria-busy",
+        "false"
+      );
+
+      await expect(
+        page.getByText("Prepared 1 Gmail-compatible draft.")
+      ).toBeVisible();
+
+      expect(preparationRequests).toBe(1);
+    });
+    
+    test("private campaign persists without an infinite render loop", async ({
+      page,
+    }) => {
+      const renderErrors: string[] = [];
+      const updateLoop = /maximum update depth|too many re-renders/i;
+
+      page.on("pageerror", error => {
+        if (updateLoop.test(error.message)) {
+          renderErrors.push(error.message);
+        }
+      });
+
+      page.on("console", message => {
+        if (
+          message.type() === "error" &&
+          updateLoop.test(message.text())
+        ) {
+          renderErrors.push(message.text());
+        }
+      });
+
+      await page.route("**/api/gmail/status", async route => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ connected: false }),
+        });
+      });
+
+      await page.goto("/workspace");
+
+      await page.getByRole("textbox", {
+        name: "Recipient spreadsheet data",
+      }).fill(
+        "email\tfirstName\torganization\tgreeting\n" +
+        "alex@example.com\tAlex\tAcme\tDear Alex,"
+      );
+
+      await page.getByRole("button", {
+        name: "Parse Recipients",
+      }).click();
+
+      await expect(
+        page.getByText("Total recipients: 1", { exact: true })
+      ).toBeVisible();
+
+      await page.getByRole("textbox", {
+        name: "Subject",
+      }).fill("Hello {{firstName}}");
+
+      // Confirm changes have reached localStorage
+      // before reloading.
+      await expect.poll(async () => {
+        return page.evaluate(() => {
+          const raw = localStorage.getItem(
+            "outreach-assistant:campaign:v1"
+          );
+          if (!raw) return null;
+
+          const campaign = JSON.parse(raw);
+          return {
+            recipients: campaign.recipients.length,
+            subject: campaign.subjectTemplate,
+          };
+        });
+      }).toEqual({
+        recipients: 1,
+        subject: "Hello {{firstName}}",
+      });
+
+      await page.reload();
+
+      await expect(
+        page.getByText("Total recipients: 1", { exact: true })
+      ).toBeVisible();
+
+      await expect(
+        page.getByRole("textbox", { name: "Subject" })
+      ).toHaveValue("Hello {{firstName}}");
+
+      expect(renderErrors).toEqual([]);
+    });
 });

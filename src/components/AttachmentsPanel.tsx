@@ -1,7 +1,7 @@
 "use client";
 
 import type { AttachmentKind } from "@/lib/validateAttachment";
-
+import Button from "./ui/Button";
 type Attachments = Record<AttachmentKind, File | null>;
 
 type AttachmentsPanelProps = {
@@ -80,13 +80,14 @@ export default function AttachmentsPanel({
             {selectedFile && (
               <p>
                 Selected: {selectedFile.name}{" "}
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   disabled={disabled}
                   onClick={() => onRemove(field.kind)}
                 >
                   {field.removeLabel}
-                </button>
+                </Button>
               </p>
             )}
           </div>

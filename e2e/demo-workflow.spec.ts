@@ -213,9 +213,18 @@ test.describe("Outreach Assistant public demo", () => {
           "Selected: audition-resume.pdf"
       );
 
-      await panel.getByRole("button", {
-          name: "Remove resume",
-      }).click();
+      const removeResume = panel.getByRole("button", {
+        name: "Remove resume",
+      });
+
+      await expect(removeResume).toHaveCSS(
+        "background-color",
+        "rgb(38, 52, 73)"
+      );
+
+      await expect(removeResume).toBeEnabled();
+
+      await removeResume.click();
 
       await expect(panel).not.toContainText(
           "audition-resume.pdf"

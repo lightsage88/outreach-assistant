@@ -650,9 +650,14 @@ const handleSaveSelectedDraft = async () => {
         </>
         )}
         {mode === "private" && (
-        <button type="button" onClick={handleClearCampaign} disabled={isSavingGmailBatch}>
+        <Button 
+          type="button" 
+          onClick={handleClearCampaign} 
+          disabled={isSavingGmailBatch}     
+          variant="danger"
+        >
           Clear Campaign
-        </button>
+        </Button>
         )}
         <label htmlFor="recipients-input">
           Recipient spreadsheet data

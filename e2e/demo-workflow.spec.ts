@@ -745,4 +745,43 @@ test("appearance selector changes and remembers the theme", async ({
 
       await expect(firstName).toHaveValue("Alex");
     });
+
+    test("Clear Campaign uses danger styling and clears data", async ({
+      page,
+    }) => {
+      await page.goto("/workspace");
+
+      const clear = page.getByRole("button", {
+        name: "Clear Campaign",
+      });
+
+      await expect(clear).toHaveCSS(
+        "background-color",
+        "rgb(185, 28, 28)"
+      );
+
+      const importInput = page.getByRole("textbox", {
+        name: "Recipient spreadsheet data",
+      });
+
+      await importInput.fill(
+        "email\tfirstName\nalex@example.com\tAlex"
+      );
+
+      await page.getByRole("button", {
+        name: "Parse Recipients",
+      }).click();
+
+      await expect(
+        page.getByText("Total recipients: 1")
+      ).toBeVisible();
+
+      await clear.click();
+
+      await expect(
+        page.getByText("Total recipients: 0")
+      ).toBeVisible();
+
+      await expect(importInput).toHaveValue("");
+    });
 });

@@ -79,4 +79,20 @@ describe("Button", () => {
       HTMLButtonElement
     );
   });
+
+    it("supports the destructive variant", () => {
+    render(
+        <Button variant="danger">
+        Clear Campaign
+        </Button>
+    );
+
+    const button = screen.getByRole("button", {
+        name: "Clear Campaign",
+    });
+
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("type", "button");
+    expect(button).not.toHaveAttribute("$variant");
+    });
 });

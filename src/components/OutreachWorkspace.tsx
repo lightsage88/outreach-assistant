@@ -735,10 +735,15 @@ const handleSaveSelectedDraft = async () => {
           rows={8}
           style={{ width: "100%" }}
         />
-
-        <button ref={parseButtonRef} type="button" onClick={handleParse} disabled={isSavingGmailBatch}>
+        <Button
+          ref={parseButtonRef}
+          type="button"
+          variant="primary"
+          onClick={handleParse}
+          disabled={isSavingGmailBatch}
+        >
           Parse Recipients
-        </button>
+        </Button>
       </section>
       {error && (
         <p role="alert">{error}</p>

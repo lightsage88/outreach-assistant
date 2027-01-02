@@ -280,6 +280,11 @@ test.describe("Outreach Assistant public demo", () => {
       const parseButton = importPanel.getByRole("button", {
           name: "Parse Recipients",
       });
+      
+      await expect(parseButton).toHaveCSS(
+        "background-color",
+        "rgb(79, 70, 229)"
+      );
 
       await input.fill("Alex");
 

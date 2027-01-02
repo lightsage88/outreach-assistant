@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveCampaign, loadCampaign, clearCampaign } from "@/lib/schemas/campaignStorage";
 import { groupBy } from "lodash";
 import { parseRecipients } from "@/lib/parseRecipients";
+import Button from "./ui/Button";
 import { validateRecipients } from "@/lib/validateRecipients";
 import { renderTemplate } from "@/lib/renderTemplate";
 import { buildEmailDrafts } from "@/lib/buildEmailDrafts";
@@ -621,9 +622,13 @@ const handleSaveSelectedDraft = async () => {
             Interactive Demo - Fictional contacts.
             Changes are not saved, and no emails are sent.
           </p>
-          <button type="button" onClick={handleResetDemo}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleResetDemo}
+          >
             Reset Demo
-          </button>
+          </Button>
         </div>
       )}
       <h1>Outreach Assistant</h1>

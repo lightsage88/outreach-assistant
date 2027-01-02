@@ -706,4 +706,43 @@ test("appearance selector changes and remembers the theme", async ({
       "rgb(23, 37, 84)"
     );
   });
+
+    test("Reset Demo uses secondary styling and preserves behavior", async ({
+      page,
+    }) => {
+      await page.goto("/demo");
+
+      const appearance = page.getByRole("combobox", {
+        name: "Appearance",
+      });
+
+      const reset = page.getByRole("button", {
+        name: "Reset Demo",
+      });
+
+      await expect(reset).toHaveCSS(
+        "background-color",
+        "rgb(38, 52, 73)"
+      );
+
+      await appearance.selectOption("light");
+
+      await expect(reset).toHaveCSS(
+        "background-color",
+        "rgb(226, 232, 240)"
+      );
+
+      const firstName = page.getByRole("textbox", {
+        name: "First name for demo-001",
+      });
+
+      await expect(firstName).toBeEnabled();
+
+      await firstName.fill("Avery");
+      await expect(firstName).toHaveValue("Avery");
+
+      await reset.click();
+
+      await expect(firstName).toHaveValue("Alex");
+    });
 });

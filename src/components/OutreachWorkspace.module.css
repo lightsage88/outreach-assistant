@@ -77,10 +77,15 @@
   font-weight: 600;
 }
 
-.workspace button {
+/*
+ * Fallback styles for native buttons.
+ * Reusable styled buttons take precedence.
+ */
+
+:where(.workspace) :where(button) {
   appearance: none;
-  background: #4f46e5;
-  color: #fff;
+  background: var(--button-primary-background);
+  color: var(--button-primary-text);
   border: 1px solid transparent;
   border-radius: 9px;
   padding: 11px 18px;
@@ -91,11 +96,11 @@
   transition: background-color 150ms ease;
 }
 
-.workspace button:hover:not(:disabled) {
-  background: #4338ca;
+:where(.workspace) :where(button:hover:not(:disabled)) {
+  background: var(--button-primary-hover);
 }
 
-.workspace button:disabled {
+:where(.workspace) :where(button:disabled) {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -141,7 +146,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workspace button {
+  :where(.workspace) :where(button) {
     transition: none;
   }
 }

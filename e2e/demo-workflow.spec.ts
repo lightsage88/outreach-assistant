@@ -586,4 +586,38 @@ test("appearance selector changes and remembers the theme", async ({
       await context.close();
     }
   });
+
+  test("landing page surfaces follow the selected theme", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const appearance = page.getByRole("combobox", {
+      name: "Appearance",
+    });
+
+    const hero = page.locator("main section").first();
+
+    // Dark is the default appearance.
+    await expect(hero).toHaveCSS(
+      "background-color",
+      "rgb(24, 36, 56)"
+    );
+
+    // Switching to light updates the hero.
+    await appearance.selectOption("light");
+
+    await expect(hero).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)"
+    );
+
+    // Switching back restores the dark surface.
+    await appearance.selectOption("dark");
+
+    await expect(hero).toHaveCSS(
+      "background-color",
+      "rgb(24, 36, 56)"
+    );
+  });
 });

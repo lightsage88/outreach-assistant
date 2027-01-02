@@ -18,14 +18,18 @@
 }
 
 .hero {
-  padding: 110px 0 90px;
+  padding: 80px 48px;
   max-width: 780px;
-  color: red;
-  background: orange;
+
+  color: var(--foreground);
+  background: var(--surface);
+
+  border: 1px solid var(--control-border);
+  border-radius: 18px;
 }
 
 .eyebrow {
-  color: #7c83e8;
+  color: var(--control-focus);
   font-weight: 600;
   margin-bottom: 20px;
 }
@@ -83,7 +87,8 @@
 
 .grid article {
   padding: 26px;
-  border: 1px solid #8884;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
   border-radius: 14px;
 }
 
@@ -105,7 +110,7 @@
 
 @media (max-width: 650px) {
   .hero {
-    padding: 70px 0;
+    padding: 40px 20px;
   }
 
   .grid {

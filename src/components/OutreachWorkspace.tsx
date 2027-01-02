@@ -876,18 +876,19 @@ const handleSaveSelectedDraft = async () => {
                     ? "Connected (local session)"
                     : "Not connected"}
               </p>
-
               {gmailConnected ? (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleDisconnectGmail}
                   disabled={isSavingGmailBatch}
                 >
                   Disconnect Gmail Locally
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={() => {
                     window.location.assign(
                       "/api/auth/google/start"
@@ -895,7 +896,7 @@ const handleSaveSelectedDraft = async () => {
                   }}
                 >
                   Connect Gmail
-                </button>
+                </Button>
               )}
               {gmailConnectionError && (
                 <p role="alert">{gmailConnectionError}</p>

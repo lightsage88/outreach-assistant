@@ -883,4 +883,76 @@ test("appearance selector changes and remembers the theme", async ({
       await expect(importInput).toHaveValue("");
     });
 
+    test("Gmail connection controls use themed buttons and disconnect safely", async ({
+      page,
+    }) => {
+      let disconnectRequests = 0;
+
+      // Simulate an existing Gmail session. No real Google
+      // authentication or Gmail operations will occur.
+      await page.route("**/api/gmail/status", async route => {
+        if (route.request().method() === "DELETE") {
+          disconnectRequests += 1;
+
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ connected: false }),
+          });
+          return;
+        }
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ connected: true }),
+        });
+      });
+
+      await page.goto("/workspace");
+
+      const disconnect = page.getByRole("button", {
+        name: "Disconnect Gmail Locally",
+      });
+
+      await expect(disconnect).toBeVisible();
+      await expect(disconnect).toBeEnabled();
+
+      await expect(disconnect).toHaveCSS(
+        "background-color",
+        "rgb(38, 52, 73)"
+      );
+
+      await disconnect.click();
+
+      await expect(disconnect).toHaveCount(0);
+      expect(disconnectRequests).toBe(1);
+
+      const connect = page.getByRole("button", {
+        name: "Connect Gmail",
+        exact: true,
+      });
+
+      await expect(connect).toBeVisible();
+
+      // Move the mouse away from the button.
+      // The previous click left it in a hovered state.
+      await page.mouse.move(0, 0);
+
+      await expect(connect).toHaveCSS(
+        "background-color",
+        "rgb(79, 70, 229)"
+      );
+
+      // Also verify the button's actual hover styling.
+      await connect.hover();
+
+      await expect(connect).toHaveCSS(
+        "background-color",
+        "rgb(67, 56, 202)"
+      );
+
+      // We deliberately do not click Connect Gmail.
+      // That would begin the real OAuth redirect.
+    });
 });

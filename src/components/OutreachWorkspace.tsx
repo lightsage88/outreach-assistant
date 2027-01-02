@@ -13,6 +13,7 @@ import { validateAttachment, type AttachmentKind } from "@/lib/validateAttachmen
 import useLocalStorageState from "use-local-storage-state";
 import { fingerprintGmailDraft } from "@/lib/fingerprintGmailDraft";
 import UncertainDraftsPanel from "./UncertainDraftsPanel";
+import ConfirmDialog from "./ui/ConfirmDialog";
 import {
   MAX_BATCH_DRAFTS,
   runGmailDraftBatch,
@@ -41,8 +42,9 @@ type GmailDraftReceipt = {
 export default function OutreachWorkspace({ mode = "private",}: OutreachWorkspaceProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [input, setInput] = useState("");
-  const parseButtonRef = useRef<HTMLButtonElement>(null);
-  const [recipients, setRecipients] = useState<Recipient[]>(
+  const [isClearConfirmationOpen, setIsClearConfirmationOpen] =
+    useState(false);
+  const parseButtonRef = useRef<HTMLButtonElement>(null);  const [recipients, setRecipients] = useState<Recipient[]>(
     mode === "demo" ? demoCampaign.recipients : []
   );
   const [previewRecipientId, setPreviewRecipientId] = useState(
@@ -650,14 +652,34 @@ const handleSaveSelectedDraft = async () => {
         </>
         )}
         {mode === "private" && (
-        <Button 
-          type="button" 
-          onClick={handleClearCampaign} 
-          disabled={isSavingGmailBatch}     
-          variant="danger"
-        >
-          Clear Campaign
-        </Button>
+          <>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => setIsClearConfirmationOpen(true)}
+              disabled={isSavingGmailBatch}
+            >
+              Clear Campaign
+            </Button>
+
+            <ConfirmDialog
+              open={isClearConfirmationOpen}
+              title="Clear this campaign?"
+              description={
+                "This will remove the campaign's recipients, " +
+                "templates, and selected attachments from this " +
+                "browser. This action cannot be undone."
+              }
+              confirmLabel="Clear campaign"
+              onCancel={() =>
+                setIsClearConfirmationOpen(false)
+              }
+              onConfirm={() => {
+                handleClearCampaign();
+                setIsClearConfirmationOpen(false);
+              }}
+            />
+          </>
         )}
         <label htmlFor="recipients-input">
           Recipient spreadsheet data

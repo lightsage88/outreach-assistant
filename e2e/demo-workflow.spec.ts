@@ -746,7 +746,7 @@ test("appearance selector changes and remembers the theme", async ({
       await expect(firstName).toHaveValue("Alex");
     });
 
-    test("Clear Campaign uses danger styling and clears data", async ({
+    test("Clear Campaign requires confirmation", async ({
       page,
     }) => {
       await page.goto("/workspace");
@@ -776,7 +776,49 @@ test("appearance selector changes and remembers the theme", async ({
         page.getByText("Total recipients: 1")
       ).toBeVisible();
 
+      const dialog = page.getByRole("dialog", {
+        name: "Clear this campaign?",
+      });
+
+      // Opening confirmation must not clear data.
       await clear.click();
+      await expect(dialog).toBeVisible();
+
+      await expect(
+        page.getByText("Total recipients: 1")
+      ).toBeVisible();
+
+      // Cancel preserves the campaign.
+      await dialog.getByRole("button", {
+        name: "Cancel",
+      }).click();
+
+      await expect(dialog).not.toBeVisible();
+
+      await expect(
+        page.getByText("Total recipients: 1")
+      ).toBeVisible();
+
+      // Escape also cancels.
+      await clear.click();
+      await expect(dialog).toBeVisible();
+
+      await page.keyboard.press("Escape");
+      await expect(dialog).not.toBeVisible();
+
+      await expect(
+        page.getByText("Total recipients: 1")
+      ).toBeVisible();
+
+      // Explicit confirmation finally clears it.
+      await clear.click();
+
+      await dialog.getByRole("button", {
+        name: "Clear campaign",
+        exact: true,
+      }).click();
+
+      await expect(dialog).not.toBeVisible();
 
       await expect(
         page.getByText("Total recipients: 0")
@@ -784,4 +826,5 @@ test("appearance selector changes and remembers the theme", async ({
 
       await expect(importInput).toHaveValue("");
     });
+
 });
